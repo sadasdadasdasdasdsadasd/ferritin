@@ -8,7 +8,7 @@ import pymupdf as pdf
 from models import ROOT,validate
 from knowledge import infer,provenance
 from chunks import make_chunks
-from extract import extract,norm,quote_on,verify,nums
+from extract import extract,norm,quote_on,verify,nums,measurements,negatives,percentage_order
 
 CORPUS=ROOT/'corpus'
 REFERENCES={r['sha256']:r for file in ('guideline','articles') for r in json.loads((CORPUS/(file+'.json')).read_text('utf-8'))}
@@ -40,19 +40,50 @@ def linked(d,r):
     return [ix[n] for n in r['evidence_ids']]
 def criterion(d,r):
     return next((c for c in d['quality_criteria'] if c['recommendation_id']==r['id']),None)
+def _numeric_context(text):
+    """A set of bare numbers loses their signs, units and bindings."""
+    text=norm(text).casefold().replace('−','-')
+    units=r'мкг|μg|mcg|mg|мг|ml|мл|кг|kg|г|g|нг|ng|ммоль|mmol'
+    bindings=re.findall(r'(\d+(?:[.,]\d+)?)\s*((?:'+units+r')(?:\s*/\s*\w+)?\b|%)',text)
+    return (nums(text),negatives(text),measurements(text),percentage_order(text),
+            re.findall(r'[≥≤<>]=?',text),
+            [(n.replace(',','.'),u.replace(' ','')) for n,u in bindings])
+
+def _merge_problem(cards):
+    if len(cards)<2:return None
+    for field in PARAMS+['direction','kind','section']:
+        if len({norm(c.get(field)).casefold() for c in cards})>1:
+            return 'Сначала сверьте группы, действия, результаты, условия и направление обеих карточек'
+    for field in ('subject','predicate','object','intervention_type','kr_section'):
+        if len({norm((c.get('knowledge') or {}).get(field)).casefold() for c in cards})>1:
+            return 'Различаются триплеты или разделы. Проверьте карточки до объединения.'
+    if len({norm(c['text']).casefold() for c in cards})>1:
+        # Different claims can be in the same subsection with all semantic slots empty.
+        if not all(norm(c.get('action')) and norm(c.get('outcome')) for c in cards):
+            return 'Формулировки различаются. Перед объединением заполните действие и цель или результат каждой карточки.'
+    for field in ('quote','text'):
+        signature=_numeric_context(cards[0][field])
+        if any(_numeric_context(c[field])!=signature for c in cards[1:]):
+            return 'Различаются числовые значения, знаки или единицы измерения'
+    return None
+
 def revise(d,r):
     problems=[]
-    for c in linked(d,r):
+    cards=linked(d,r)
+    for c in cards:
         c['status']=r['status']
         c['section']=r['section']
         c['issues']=verify(c,r['statement'],d['project']['age'])
         problems.extend(c['issues'])
+    # Also check older merges and edits to a single card within a group.
+    issue=_merge_problem(cards)
+    if issue:problems.append(issue)
     r['issues']=list(dict.fromkeys(problems))
     if r['status']=='approved' and problems: raise ValueError('Нельзя подтвердить. '+' · '.join(r['issues']))
 def same(c,b):
     if any((c.get('knowledge') or {}).get(k)!=(b.get('knowledge') or {}).get(k)
            for k in ('subject','predicate','object','intervention_type','kr_section')):return False
-    return all(norm(c.get(k)).casefold()==norm(b.get(k)).casefold() for k in PARAMS+['kind','section','direction','text']) and nums(c['quote'])==nums(b['quote'])
+    return all(norm(c.get(k)).casefold()==norm(b.get(k)).casefold() for k in PARAMS+['kind','section','direction','text']) and _numeric_context(c['quote'])==_numeric_context(b['quote'])
 def update_conflicts(d):
     pairs=[]
     # Only compare interventions in compatible populations. Show both claims, never arbitrate.
@@ -77,6 +108,11 @@ def add_card(d,doc,page,source,raw,manual=False,*,reserved_id=None):
     previous=get(d['evidence_cards'],cid)
     if previous:
         if same(c,previous):return None
+        # A retry must not resurrect the original prediction as a second thesis
+        # after an editor changed its text or parameters. A new endpoint is distinct.
+        if not manual and any(old.get('id')==cid and old.get('quote')==c['quote'] and same(c,old)
+                              for event in d['expert_edits'] for old in event['before'].get('cards',[])):
+            return None
         # A single sentence can report different endpoints. Keep legacy IDs for the first.
         cid='ev_'+key(cid,[c.get(k) for k in PARAMS+['section','kind','direction']],
                       [c['knowledge'].get(k) for k in ('subject','predicate','object','intervention_type','kr_section')])
@@ -217,8 +253,13 @@ def edit(d,patch):
     revise(d,r)
     if 'criterion' in patch:
         d['quality_criteria']=[q for q in d['quality_criteria'] if q['recommendation_id']!=r['id']]
-        if patch['criterion'] and r['status']!='rejected':
+        if patch['criterion'] and patch['criterion'].strip():
             d['quality_criteria'].append(dict(id='qc_'+key(r['id']),recommendation_id=r['id'],text=patch['criterion'],status=patch.get('criterion_status','pending')))
+    q=criterion(d,r)
+    if q and r['status']=='rejected':
+        q['status']='rejected'
+    elif q and r['status']!='approved' and q['status']=='approved':
+        q['status']='pending'
     r['provenance']='manual' if provenance(d,r)=='manual' else 'auto+expert_review'
     history(d,'Правка тезиса',r['id'],before,serialize(r,d))
     update_conflicts(d)
@@ -230,12 +271,12 @@ def merge(d,ids):
     if any(not r['evidence_ids'] or r['status']=='rejected' for r in items): raise ValueError('Объединять можно только активные тезисы с источниками')
     if any(criterion(d,r) for r in items): raise ValueError('Сначала сохраните критерии отдельно и очистите их поля')
     cards=[c for r in items for c in linked(d,r)]
-    for field in PARAMS+['direction','kind','section']:
-        if len({norm(c.get(field)).lower() for c in cards})>1: raise ValueError('Сначала сверьте группы, действия, результаты, условия и направление обеих карточек')
-    for field in ('subject','predicate','object','intervention_type','kr_section'):
-        if len({norm((c.get('knowledge') or {}).get(field)).casefold() for c in cards})>1:
-            raise ValueError('Различаются триплеты или разделы. Проверьте карточки до объединения.')
-    if any(nums(c['quote'])!=nums(cards[0]['quote']) for c in cards): raise ValueError('Числовые значения различаются')
+    issue=_merge_problem(cards)
+    if issue:raise ValueError(issue)
+    if (len({norm(r['statement']) for r in items})>1 and
+        any(e['target_id']==r['id'] and e['before'].get('statement') not in (None,e['after'].get('statement'))
+            for r in items for e in d['expert_edits'])):
+        raise ValueError('Перед объединением согласуйте формулировки тезисов. Есть сохранённая правка текста.')
     r=items[0]
     before=deepcopy(items)
     r.update(evidence_ids=[c['id'] for c in cards],status='pending',udd=None,uur=None,

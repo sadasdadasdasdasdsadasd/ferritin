@@ -135,8 +135,92 @@ function render(){
   if(tab==='edit')drawEditor(el);
   else if(tab==='docs')drawDocs(el);
   else (tab==='graph'?window.drawGraph:window.drawReport)(el,S,openRecommendation);
-  if(tab==='report')llm.report(el);
+  if(tab==='report'){comparisonPanel(el);llm.report(el)}
   llm.sync();
+}
+// Comparison belongs to this render only. Discard a late reply after navigation.
+function comparisonPanel(el){
+  const project=S.project.id, panel=document.createElement('section');
+  panel.className='fa-panel fa-block evalPanel';
+  panel.innerHTML=`<div class="evalIntro">
+    <div><h3>Сравнение с ручным эталоном</h3>
+      <p class="fa-note" id="goldHint">Выберите полный JSON проекта с теми же PDF. Все карточки эталона должны быть подтверждены или отклонены. Сравниваем с автоматическим результатом до правок. Файл обрабатывается локально без сохранения.</p></div>
+    <form id="evaluationForm">
+      <input type="file" name="gold" required accept=".json,application/json" aria-label="Ручной эталон в JSON" aria-describedby="goldHint">
+      <button type="submit" class="appBtn primary">${ico('bars')}Сравнить</button>
+    </form></div>
+    <p hidden class="warn" role="alert"></p>
+    <div id="evaluationResult" aria-live="polite"></div>
+    <details class="fa-check" id="demoEvaluation"><summary>Как работает проверка на примере</summary>
+      <p class="fa-note">В копии 19 демонстрационных карточек меняем восемь значений, оставляя цитаты прежними. Проверяем, какие подмены заметит алгоритм. Ваш проект и файлы останутся без изменений.</p>
+      <button type="button" class="appBtn small" id="demoCheck">Проверить на примере</button>
+      <div id="demoCheckResult" aria-live="polite"></div>
+    </details>`;
+  $('.fa-stats',el).after(panel);
+  const form=$('form',panel), file=form.elements.gold, submit=$('button',form);
+  const error=$('[role="alert"]',panel), result=$('#evaluationResult',panel);
+  const demo=$('#demoCheck',panel), output=$('#demoCheckResult',panel);
+  demo.onclick=async()=>{
+    demo.disabled=true;
+    output.textContent='Проверяем демонстрационные карточки…';
+    try{
+      const data=await fetchAPI('evaluate/demo');
+      if(!panel.isConnected)return;
+      output.innerHTML=`<p>По тексту цитаты и метаданным найдено <strong>${h(data.old_detected)} из ${h(data.mutations)}</strong> подмен. С проверкой содержимого карточек — <strong>${h(data.detected)} из ${h(data.mutations)}</strong>.</p>
+        <p class="fa-note">Найдено цитат в исходных PDF · ${h(data.citations.found)} из ${h(data.total)}. Ошибочных предупреждений на неизменённых карточках · ${h(data.unchanged_flagged)}.</p>
+        <ul>${data.cases.map(x=>`<li>${h(x.label)} · ${x.detected?'обнаружено':'пропущено'}</li>`).join('')}</ul>
+        <p class="fa-note">Здесь ошибки внесены специально. Для оценки качества извлечения нужен ручной эталон.</p>`;
+    }catch(e){output.textContent=e.message}
+    finally{demo.disabled=false}
+  };
+  file.onchange=()=>{result.replaceChildren();error.hidden=true};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled||!file.files.length)return;
+    const payload=new FormData(form);
+    payload.set('project_id',project);
+    file.disabled=submit.disabled=true;
+    error.hidden=true;
+    result.textContent='Сопоставляем карточки…';
+    try{
+      const data=await fetchAPI('evaluate',payload);
+      if(!panel.isConnected||project!==S.project.id)return;
+      result.innerHTML=comparisonResult(data);
+      $('#downloadEvaluation',panel).onclick=()=>{
+        const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        const a=document.createElement('a');
+        a.href=url;a.download='ferritin-evaluation.json';a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+      };
+    }catch(e){
+      result.replaceChildren();
+      error.textContent=e.message||'Не удалось провести сравнение. Проверьте файл эталона.';
+      error.hidden=false;
+    }finally{file.disabled=submit.disabled=false}
+  };
+}
+function comparisonResult(data){
+  const pct=x=>Number.isFinite(x)?x.toLocaleString('ru-RU',{style:'percent',maximumFractionDigits:1}):'—';
+  const c=data.citations;
+  const metrics=[['Точность',pct(data.precision)],['Полнота',pct(data.recall)],['F1',pct(data.f1)],['Цитаты на страницах',c.found+' / '+c.total]];
+  const rows=(groups,names)=>Object.entries(groups).filter(([,v])=>v.gold||v.predicted).map(([k,v])=>
+    `<tr><th scope="row">${h(names[k]||k)}</th><td>${h(v.gold)}</td><td>${h(v.predicted)}</td><td>${pct(v.precision)}</td><td>${pct(v.recall)}</td><td>${pct(v.f1)}</td></tr>`).join('');
+  const labels={...fields,subject:'Субъект',predicate:'Отношение',object:'Объект',unsupported:'Не подтверждено при проверке',duplicate:'Повтор',source_location:'Источник или границы цитаты',quote:'Цитата не найдена',source_location:'В эталоне нет этой цитаты на этой странице',
+    unsupported:'Смысл не подтверждён',duplicate:'Повтор',subject:'Субъект',predicate:'Отношение',object:'Объект',
+    text:'Формулировка',direction:'Характер',kind:'Тип'};
+  const misplaced=data.matches?.filter(m=>m.section_correct===false).length||0;
+  const unmatched=(label,items)=>items.length?`<details class="fa-check"><summary>${label}<b>${items.length}</b></summary>
+    <div class="fa-scroll">${items.map(x=>`<div class="fa-problem">${h(x.filename)} · с. ${h(x.page)} · ${h(x.id)}
+      ${x.differences?.length?`<p>Расхождения · ${x.differences.map(k=>h(labels[k]||k)).join(', ')}</p>`:''}</div>`).join('')}</div></details>`:'';
+  return `<dl class="runMetrics">${metrics.map(([label,v])=>`<div><dt>${label}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>
+    <div class="apart"><span>В эталоне ${h(data.gold)} · Извлечено ${h(data.predicted)} · Совпало ${h(data.tp)} · Без пары в эталоне ${h(data.fp)} · Пропущено ${h(data.fn)}</span>
+      <button id="downloadEvaluation" type="button" class="appBtn small">${ico('download')}Скачать сравнение в JSON</button></div>
+    <p class="fa-note">${misplaced?'Несовпадения раздела у найденных карточек · '+misplaced+'. ':''}Строгая проверка может пропустить верные перефразировки. Сверьте смысл расхождений с источником вручную. Прочерк означает, что метрика не вычисляется.</p>
+    <details class="fa-check"><summary>По разделам и характеру утверждений</summary><div class="fa-scroll">
+      <table aria-label="Сравнение по группам"><thead><tr><th scope="col">Группа</th><th scope="col">Эталон</th><th scope="col">Извлечено</th><th scope="col">Точность</th><th scope="col">Полнота</th><th scope="col">F1</th></tr></thead>
+      <tbody>${rows(data.by_section,S.sections)}</tbody><tbody>${rows(data.by_direction,directions)}</tbody></table></div></details>
+    ${unmatched('Карточки программы без совпадения',data.unmatched_predictions)}
+    ${unmatched('Пропуски по эталону',data.unmatched_gold)}`;
 }
 function queueItems(){
   const q=search.trim().toLocaleLowerCase();

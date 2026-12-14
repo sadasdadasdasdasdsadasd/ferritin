@@ -204,3 +204,19 @@ dialog.llmModal{width:min(590px,96vw)}
 @media(max-width:530px){.brand{font-size:18px}#bar .brand svg{width:31px;height:31px}.barActions .appBtn{font-size:12px;min-height:35px;padding:8px;gap:5px}.barActions .llmLaunch .appIcon,.exportGroup .appBtn:first-child .appIcon{display:none}.llmDemo{flex-wrap:wrap;gap:8px}.llmPages{grid-template-columns:1fr}.runMetrics{grid-template-columns:1fr 1fr;gap:11px}.runMetrics dd{font-size:17px}#modal.llmModal>.deskHead,#modal.llmModal>.pad{padding:13px 15px}}
 @media(max-width:444px){.barActions{width:100%;justify-content:space-between;gap:4px;padding:10px 0 3px}.barActions .appBtn{font-size:11px}.barActions .llmLaunch .appIcon,.exportGroup .appBtn:first-child .appIcon{display:inline-block;width:15px;height:15px}.exportGroup .appBtn:first-child{padding-right:8px}#llmBar{font-size:10px}}
 @media(max-width:360px){.barActions .llmLaunch .appIcon,.exportGroup .appBtn:first-child .appIcon{display:none}}
+
+/* Локальное сравнение автоматического результата с эталоном. */
+.evalIntro,.evalPanel form{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.evalIntro>div{max-width:84ch}
+.evalPanel form{flex-wrap:wrap;flex-shrink:0;max-width:100%}
+.evalPanel input{font-size:13px;max-width:100%;width:240px;cursor:pointer}
+.evalPanel input::file-selector-button{font:inherit;font-weight:600;color:var(--teal);background:var(--pale);padding:10px;border:none;border-radius:9px;margin-right:9px;cursor:pointer}
+.evalPanel .fa-note{margin-top:6px}
+.evalPanel .warn,#evaluationResult:not(:empty){margin-top:12px}
+.evalPanel .apart{flex-wrap:wrap;font-size:13px}
+.evalPanel table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+.evalPanel td,.evalPanel th{padding:7px 10px;border-top:1px solid var(--line);text-align:right}
+.evalPanel th{font-weight:600}
+.evalPanel th:first-child{text-align:left}
+.evalPanel tbody+tbody tr:first-child th,.evalPanel tbody+tbody tr:first-child td{border-top-width:2px}
+@media(max-width:990px){.evalIntro{flex-direction:column;align-items:flex-start}.evalIntro>div{max-width:none}}

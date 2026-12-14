@@ -9,6 +9,7 @@ import pymupdf
 
 from extract import extract, norm
 from logic import make_project, process
+from claim_metrics import compare_projects, strict_key
 
 
 def score(expected, observed):
@@ -22,6 +23,14 @@ def score(expected, observed):
 
 
 def identifiers(project):
+    """Strict comparison of the extracted content, not just the PDF anchor."""
+    docs = {d['id']:d['sha256'] for d in project['documents']}
+    return [(strict_key(docs[c['document_id']], c), c['section'], c.get('quote_found'))
+            for c in project['evidence_cards'] if c['status'] != 'rejected']
+
+
+def _boundary_identifiers(project):
+    """The synthetic experiment isolates page boundary recovery only."""
     docs = {d['id']:d['sha256'] for d in project['documents']}
     return [(docs[c['document_id']], norm(c['quote']), c['kind'], c['direction'], c['section'],
              tuple(x['page'] for x in c.get('source_spans') or [c]))
@@ -71,24 +80,71 @@ def experiment():
             else:
                 d=make_project()
                 process(d,data,case+'.pdf')
-                predictions.extend((case,*row[1:]) for row in identifiers(d))
+                predictions.extend((case,*row[1:]) for row in _boundary_identifiers(d))
         result[mode]=dict(**score(gold,predictions),elapsed_s=round(time.perf_counter()-start,5),
                           missed_cases=sorted({x[0] for x in Counter(gold)-Counter(predictions)}))
     return result
 
 
+def challenge():
+    """Perturb a *copy* of a fixed export. No reference labels or user data are written."""
+    from copy import deepcopy
+    from models import ROOT
+    from logic import CORPUS
+
+    # Freeze the source and metadata so the old comparator cannot use the answer.
+    controls = [
+        ('ev_5d80c498b90e','thresholds','Изменён порог',lambda s:s.replace('Ниже','Выше')),
+        ('ev_4172fca1a371','timing','Изменён срок',lambda s:s.replace('До','После')),
+        ('ev_50b6391960ea','age','Изменена возрастная группа',lambda s:'Дети'),
+        ('ev_2b9cee1ce096','conditions','Изменено условие',lambda s:s.replace(' или ',' и ')),
+        ('ev_23652a739a20','text','Потеряно отрицание в тексте',lambda s:s.replace(' не откладывать',' откладывать')),
+        ('ev_172fb3eceb8a','dosage','Добавлена отсутствующая доза',lambda s:'9999 мг'),
+        ('ev_4b447bff03f9','limitations','Потеряно исключение',lambda s:None),
+        ('ev_1008eb433953','text','Переставлены группы исследования',
+         lambda s:s.replace('группе IIM','группе A').replace('группе IS','группе IIM').replace('группе A','группе IS')),
+    ]
+    reference = json.loads((ROOT/'examples'/'automatic.json').read_text('utf-8'))
+    changed = deepcopy(reference)
+    # These statuses are for the in-memory mechanical test only.
+    for item in reference['evidence_cards'] + reference['recommendations']:
+        item['status']='approved'
+    cards = {c['id']:c for c in changed['evidence_cards']}
+    for cid,field,_,transform in controls:
+        c=cards.get(cid)
+        if not c or transform(c[field])==c[field]:
+            raise ValueError('Изменилась контрольная выборка. Сверьте examples/automatic.json.')
+        c[field]=transform(c[field])
+    old=score(_boundary_identifiers(reference),_boundary_identifiers(changed))
+    result=compare_projects(reference,changed,pdf_dir=CORPUS)
+    mismatches={c['id']:c['differences'] for c in result['unmatched_predictions']}
+    cases=[dict(id=cid, page=cards[cid]['page'], field=k, label=label,
+                detected=k in mismatches.get(cid,[])) for cid,k,label,_ in controls]
+    return dict(scope='controlled_mutations_only', clinical_accuracy=None,
+                total=len(cards), mutations=len(controls), old_detected=old['fn'],
+                detected=sum(case['detected'] for case in cases),
+                unchanged_flagged=len(mismatches.keys()-{case['id'] for case in cases}),
+                citations=result['citations'], cases=cases)
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--compare',nargs=2,type=Path,metavar=('GOLD','PREDICTIONS'),
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument('--challenge',action='store_true',help='Контрольные искажения на демонстрационной копии')
+    modes.add_argument('--compare',nargs=2,type=Path,metavar=('GOLD','PREDICTIONS'),
                         help='Two Ferritin JSON exports for the same PDFs, gold first')
+    parser.add_argument('--review',type=Path,help='Файл ручной сверки двух снимков')
+    parser.add_argument('--pdf-dir',type=Path,help='Папка с исходными PDF для сверки цитат')
     args=parser.parse_args()
     if args.compare:
-        gold,pred=[json.loads(path.read_text(encoding='utf-8')) for path in args.compare]
-        if {d['sha256'] for d in gold['documents']}!={d['sha256'] for d in pred['documents']}:
-            parser.error('Different documents')
-        if any(c['status']=='pending' for c in gold['evidence_cards']):
-            parser.error('Review all gold labels first')
-        report=score(identifiers(gold),identifiers(pred))
+        try:
+            gold,pred=[json.loads(path.read_text(encoding='utf-8-sig')) for path in args.compare]
+            review=json.loads(args.review.read_text(encoding='utf-8-sig')) if args.review else None
+            report=compare_projects(gold,pred,pdf_dir=args.pdf_dir,review=review)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            parser.error(str(exc))
+    elif args.review or args.pdf_dir:
+        parser.error('Для этих параметров укажите --compare GOLD PREDICTIONS')
     else:
-        report=experiment()
-    print(json.dumps(report,indent=2))
+        report=challenge() if args.challenge else experiment()
+    print(json.dumps(report,indent=2,ensure_ascii=False))

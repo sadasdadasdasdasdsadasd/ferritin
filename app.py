@@ -3,7 +3,7 @@ import argparse, json, os, threading, webbrowser, re, time
 from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urlsplit
-from fastapi import FastAPI, Request, UploadFile
+from fastapi import FastAPI, Request, UploadFile, Form
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +17,7 @@ from logic import (process,AVAILABLE,CORPUS,digest,make_project,get,edit,merge,h
 import knowledge
 from extract import norm,quote_on,card
 from exporter import render_txt,render_docx
+from claim_metrics import compare_projects
 
 app=FastAPI(title='Ферритин',docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
@@ -155,6 +156,32 @@ def api_text(idx:str,n:int):
 @app.get('/api/pdf/{idx}')
 def api_pdf(idx:str):
     with lock:return FileResponse(source(load()[0],idx),media_type='application/pdf')
+@app.get('/api/evaluate/demo')
+def demo_evaluation():
+    from evaluate import challenge
+    return challenge()
+
+@app.post('/api/evaluate')
+def api_evaluate(gold:UploadFile,project_id:str=Form(...)):
+    """Read an independent reference without importing it or changing the active project."""
+    limit = 16 * 1024 * 1024
+    data = gold.file.read(limit+1)
+    if len(data)>limit:
+        raise ValueError('Эталон превышает 16 МиБ.')
+    try:
+        reference = json.loads(data.decode('utf-8-sig'))
+    except (ValueError,RecursionError):
+        raise ValueError('Выберите полный JSON проверенного проекта в кодировке UTF-8.')
+    with lock:
+        ensure_idle()
+        current,automatic = load()
+        if project_id != current['project']['id']:
+            raise ValueError('Выбран другой проект. Обновите страницу.')
+        try:
+            return compare_projects(reference,automatic,pdf_dir=DATA)
+        except ValidationError as exc:
+            raise ValueError('Нужен полный JSON проекта «Ферритин». Проверьте формат эталона.') from exc
+
 @app.get('/api/export/{ext}')
 def api_export(ext:str):
     with lock:d,auto=load()

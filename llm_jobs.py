@@ -134,9 +134,10 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
         b.setdefault('llm_runs',[]).append(job)
     requested=set(range(job['first'], job['last']+1))
     pages,chunks={},[]
+    incomplete_pages=set()
     def save():
         # Only consider a page fully visited after all of its windows succeeded.
-        pending=set()
+        pending=incomplete_pages.copy()
         for n,c in enumerate(chunks,1):
             if n > job['done'] or n in job['failed_chunks']:
                 pending.update(c.pages)
@@ -176,24 +177,38 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
             t=time.monotonic()
             before=len(job['card_ids'])
             stop=False
+            interrupted=None
             try:
                 rows=local_llm.extract_local(chunk.text,job['model'],values,
                                              rejected=reasons,audit=audit)
                 for row in rows:
                     try:
-                        if cancelled():break
+                        # Finish local work on a response already paid for. Cancellation
+                        # blocks the next model call, not saving the current result.
                         _resolve(row,chunk,pages)
                         row['routing']='Совместно с извлечением'
                         if job['strategy']=='separate':
-                            res=providers.inspect_claim(row,job['model'],values,judge=False)
+                            if cancelled():
+                                interrupted='классификацией'
+                                break
+                            try:
+                                res=providers.inspect_claim(row,job['model'],values,judge=False)
+                            except ValueError as exc:
+                                incomplete_pages.update(chunk.pages)
+                                reasons.append('Классификация. '+str(exc))
+                                continue
                             row['section']=res['section']
                             row['routing']='Отдельный проход: '+res['reason']
                         row['knowledge']={**infer(row,get(d['documents'],doc_id)),**(row.get('knowledge') or {})}
                         if job['judge']:
+                            if cancelled():
+                                interrupted='проверкой модели-судьи'
+                                break
                             try:
                                 verdict=providers.inspect_claim(row,job['judge'],values,judge=True)
                                 job['judged']+=1
                             except ValueError as exc:
+                                incomplete_pages.update(chunk.pages)
                                 verdict=dict(verdict='error',reason=str(exc))
                                 job['errors'].append(pref+'. Судья: '+str(exc))
                             if verdict['verdict']!='supported':job['flagged']+=1
@@ -214,7 +229,13 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
                                      **{k:values.get(k,0) for k in COUNTERS}))
             job['rejected']+=len(reasons)
             job['errors'].extend(f'{pref}. {e}' for e in reasons)
-            job['done']=n
+            if interrupted:
+                audit['error']='Остановлено перед '+interrupted+'. Обработка фрагмента не завершена.'
+                job['errors'].append(pref+'. '+audit['error'])
+                job['failed_chunks'].append(n)
+                stop=True
+            else:
+                job['done']=n
             record(dict(**audit,stats=values,rejections=reasons,
                         seconds=round(time.monotonic()-t,3),card_ids=job['card_ids'][before:]))
             save()
