@@ -1,0 +1,29 @@
+[
+  {
+    "filename": "BSG_2021.pdf",
+    "title": "British Society of Gastroenterology guidelines for the management of iron deficiency anaemia in adults",
+    "authors": [
+      "Jonathon Snook",
+      "Neeraj Bhala",
+      "Ian L P Beales",
+      "David Cannings",
+      "Chris Kightley",
+      "Robert PH Logan",
+      "D Mark Pritchard",
+      "Reena Sidhu",
+      "Sue Surgenor",
+      "Wayne Thomas",
+      "Ajay M Verma",
+      "Andrew F Goddard"
+    ],
+    "year": 2021,
+    "journal": "Gut",
+    "doi": "10.1136/gutjnl-2021-325210",
+    "pmid": "34497146",
+    "design": "Клиническое руководство для взрослых",
+    "url": "https://gut.bmj.com/content/gutjnl/70/11/2030.full.pdf",
+    "license": "CC BY-NC 4.0",
+    "role": "development",
+    "sha256": "f2e9ce2b42d25555c13edf51ead7b104059c89f48f65ae4eccac745a53e8dc8f"
+  }
+]

@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.1.0",
+  "llm_runs": [
+    {
+      "id": "run_403ac02ef7",
+      "project_id": "p_31bd20e2f4",
+      "document_id": "doc_6b62868b261ce3",
+      "model": "qwen2.5:7b",
+      "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "started_at": "2026-12-14T08:16:57+00:00",
+      "prompt_sha256": "66a7b0af643a4defa9aec1d7140a430bd9223b8708c8719ab8f1aec4dd05a3fb",
+      "options": {
+        "temperature": 0,
+        "seed": 42,
+        "num_ctx": 6144,
+        "num_predict": 2048
+      },
+      "max_chars": 2400,
+      "overlap": 300,
+      "first": 1,
+      "last": 2,
+      "status": "completed",
+      "total": 1,
+      "done": 1,
+      "added": 1,
+      "duplicates": 0,
+      "rejected": 0,
+      "input_tokens": 708,
+      "output_tokens": 230,
+      "requests": 1,
+      "elapsed_seconds": 294.374,
+      "errors": [],
+      "skipped_pages": [],
+      "failed_chunks": [],
+      "card_ids": [
+        "ev_b103e77196d2"
+      ]
+    }
+  ],
+  "project": {
+    "id": "p_31bd20e2f4",
+    "title": "Проба LLM · Учебный пример на двух страницах",
+    "age": "Взрослые",
+    "icd_codes": [
+      "D50.9"
+    ],
+    "developer_org": "Учебная группа"
+  },
+  "documents": [
+    {
+      "title": "Проверка LLM · Учебный пример на стыке двух страниц",
+      "year": null,
+      "journal": null,
+      "doi": null,
+      "pmid": null,
+      "design": null,
+      "url": null,
+      "id": "doc_6b62868b261ce3",
+      "filename": "implicit_ru.pdf",
+      "sha256": "6b62868b261ce3ab30cac7cd1cfc7817c20736e8e5b9fd08b5293db3daa169ef",
+      "authors": [],
+      "pages": 2,
+      "processed_pages": [
+        1,
+        2
+      ],
+      "skipped_pages": [],
+      "status": "ok",
+      "errors": []
+    }
+  ],
+  "evidence_cards": [
+    {
+      "quote": "Учебный пример. Синтетический текст для отладки. У взрослых с подозрением на железодефицитную анемию необходимо определить концентрацию ферритина в сыворотке крови.",
+      "text": "У взрослых с подозрением на ЖДА необходимо определить концентрацию ферритина в сыворотке крови.",
+      "kind": "recommendation",
+      "direction": "positive",
+      "section": "2",
+      "population": "Взрослые",
+      "age": null,
+      "action": "определить концентрацию ферритина в сыворотке крови",
+      "outcome": "диагностика ЖДА",
+      "conditions": "с подозрением на ЖДА",
+      "dosage": null,
+      "timing": null,
+      "thresholds": null,
+      "limitations": null,
+      "rule": "Ollama · qwen2.5:7b",
+      "source_spans": [
+        {
+          "page": 1,
+          "quote": "Учебный пример. Синтетический текст для отладки. У взрослых с подозрением на железодефицитную анемию необходимо определить"
+        },
+        {
+          "page": 2,
+          "quote": "концентрацию ферритина в сыворотке крови."
+        }
+      ],
+      "id": "ev_b103e77196d2",
+      "document_id": "doc_6b62868b261ce3",
+      "page": 1,
+      "quote_found": true,
+      "issues": [],
+      "status": "pending"
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "rec_8691c25b8934",
+      "evidence_ids": [
+        "ev_b103e77196d2"
+      ],
+      "section": "2",
+      "statement": "У взрослых с подозрением на ЖДА необходимо определить концентрацию ферритина в сыворотке крови.",
+      "comment": null,
+      "udd": null,
+      "uur": null,
+      "status": "pending",
+      "origin": "source",
+      "issues": []
+    }
+  ],
+  "quality_criteria": [],
+  "conflicts": [],
+  "expert_edits": [],
+  "processing_report": {
+    "elapsed_seconds": 294.382,
+    "requests": 1,
+    "input_tokens": 708,
+    "output_tokens": 230,
+    "cost_usd": 0,
+    "engine": "Правила + триграммы · последняя модель Ollama qwen2.5:7b",
+    "processed_pages": 2,
+    "total_pages": 2,
+    "errors": [],
+    "updated_at": "2026-12-14T08:21:52+00:00"
+  }
+}

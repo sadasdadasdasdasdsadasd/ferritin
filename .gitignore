@@ -1,0 +1,27 @@
+# Локальные проекты, загруженные PDF и журналы анализа
+/storage/
+/config.json
+.env
+.env.*
+!.env.example
+*.log
+
+# Виртуальные окружения, кэш Python и тесты
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Локальные модели и инструменты разработки
+.ollama/
+*.gguf
+/runtime/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,95 @@
+[
+  {
+    "id": "BSG-03",
+    "filename": "BSG_2021.pdf",
+    "page": 1,
+    "quote": "We recommend that anaemia is defined as a haemoglobin (Hb) concentration below the lower limit of normal for the relevant population and laboratory performing the test",
+    "text": "Авторы рекомендуют определять анемию у взрослых по концентрации гемоглобина ниже нижней границы нормы для соответствующей группы населения и лаборатории, проводящей исследование.",
+    "kind": "recommendation",
+    "direction": "positive",
+    "section": "2",
+    "essential": [
+      "Взрослые. Определение анемии в целом, без установления её причины.",
+      "Концентрация гемоглобина строго ниже нижней границы нормы.",
+      "Норма учитывает и группу населения, и конкретную лабораторию. Числовой порог не указан."
+    ]
+  },
+  {
+    "id": "BSG-06",
+    "filename": "BSG_2021.pdf",
+    "page": 1,
+    "quote": "We recommend taking a detailed history, as it may provide important clues as to the cause(s) of IDA in the individual case",
+    "text": "Авторы рекомендуют подробно собрать анамнез у взрослого с железодефицитной анемией, чтобы выявить возможные причины заболевания в конкретном случае.",
+    "kind": "recommendation",
+    "direction": "positive",
+    "section": "2",
+    "essential": [
+      "Взрослый пациент с железодефицитной анемией.",
+      "Подробный сбор анамнеза.",
+      "Цель — поиск возможной причины или нескольких причин у конкретного пациента. Установление причины не гарантировано."
+    ]
+  },
+  {
+    "id": "BSG-16",
+    "filename": "BSG_2021.pdf",
+    "page": 2,
+    "quote": "We recommend that long-term IRT may be an appropriate strategy when the cause of recurrent IDA is unknown or irreversible",
+    "text": "При рецидивирующей железодефицитной анемии у взрослых авторы допускают длительную терапию препаратами железа, если причина рецидивов неизвестна или необратима.",
+    "kind": "recommendation",
+    "direction": "conditional",
+    "section": "3",
+    "essential": [
+      "Взрослые с рецидивирующей железодефицитной анемией.",
+      "Возможность длительной терапии препаратами железа без установленного в цитате срока.",
+      "Достаточно одного из условий — причина неизвестна ИЛИ необратима."
+    ]
+  },
+  {
+    "id": "BSG-17",
+    "filename": "BSG_2021.pdf",
+    "page": 2,
+    "quote": "We recommend that IRT should not be deferred while awaiting investigations for IDA unless colonoscopy is imminent",
+    "text": "Авторы рекомендуют не откладывать терапию препаратами железа у взрослых в ожидании обследования по поводу железодефицитной анемии, кроме случаев, когда в ближайшее время предстоит колоноскопия.",
+    "kind": "recommendation",
+    "direction": "negative",
+    "section": "3",
+    "essential": [
+      "Взрослые в ожидании обследования по поводу железодефицитной анемии.",
+      "Авторы возражают против отсрочки терапии препаратами железа. Запрета на лечение нет.",
+      "Исключение — колоноскопия в ближайшее время. Конкретный срок не указан, обязательной отмены лечения нет."
+    ]
+  },
+  {
+    "id": "FERWON-HSR",
+    "filename": "ferwon_2019.pdf",
+    "page": 1,
+    "quote": "The frequency of patients with serious or severe hypersensitivity reactions was 0.3% (95% confidence interval: 0.06;0.88) vs 0.4% (0.05;1.45) in the IIM and IS group, respectively.",
+    "text": "В исследовании FERWON-IDA у взрослых с железодефицитной анемией доля пациентов с серьёзными или тяжёлыми реакциями гиперчувствительности составила 0,3% (95% ДИ 0,06–0,88) в группе IIM и 0,4% (95% ДИ 0,05–1,45) в группе IS.",
+    "kind": "result",
+    "direction": "descriptive",
+    "section": "3",
+    "essential": [
+      "Взрослые с железодефицитной анемией в FERWON-IDA. Порядок групп IIM и IS фиксирован.",
+      "Доля пациентов с серьёзными или тяжёлыми реакциями гиперчувствительности.",
+      "IIM — 0,3% с 95% ДИ 0,06–0,88.",
+      "IS — 0,4% с 95% ДИ 0,05–1,45.",
+      "Описательный результат без вывода о превосходстве препарата."
+    ]
+  },
+  {
+    "id": "FERWON-CV",
+    "filename": "ferwon_2019.pdf",
+    "page": 1,
+    "quote": "The frequency of cardiovascular events was 0.8% and 1.2% in the IIM and IS group, respectively (P = .570).",
+    "text": "В исследовании FERWON-IDA у взрослых с железодефицитной анемией частота сердечно-сосудистых событий составила 0,8% в группе IIM и 1,2% в группе IS (p = 0,570).",
+    "kind": "result",
+    "direction": "descriptive",
+    "section": "3",
+    "essential": [
+      "Взрослые с железодефицитной анемией в FERWON-IDA.",
+      "Частота сердечно-сосудистых событий.",
+      "IIM — 0,8%. IS — 1,2%. Значение p = 0,570.",
+      "Описательный результат. Равенство рисков и преимущество препарата не утверждаются."
+    ]
+  }
+]

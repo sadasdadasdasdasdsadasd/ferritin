@@ -1,0 +1,64 @@
+[
+  {
+    "filename": "ferwon_2019.pdf",
+    "title": "A prospective, multi-center, randomized comparison of iron isomaltoside 1000 versus iron sucrose in patients with iron deficiency anemia; the FERWON-IDA trial",
+    "authors": [
+      "Michael Auerbach",
+      "David Henry",
+      "Richard J. Derman",
+      "Maureen M. Achebe",
+      "Lars L. Thomsen",
+      "John Glaspy"
+    ],
+    "year": 2019,
+    "journal": "American Journal of Hematology",
+    "doi": "10.1002/ajh.25564",
+    "pmid": "31243803",
+    "design": "Многоцентровое открытое рандомизированное сравнительное исследование",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6772897.1/PMC6772897.1.pdf",
+    "license": "CC BY 4.0",
+    "role": "development",
+    "sha256": "a3e27edf6c771d3126b77c3c7a52d985b13be65d5d4f14450cbba3805411ea2e"
+  },
+  {
+    "filename": "patel_2025.pdf",
+    "title": "Efficacy of Plant-Based Iron and Vitamin C in Adults With Iron Deficiency Anemia: A Randomized, Double-Blind Clinical Study",
+    "authors": [
+      "Maheshvari N. Patel",
+      "Nayan Patel",
+      "Jit Maheshvari"
+    ],
+    "year": 2025,
+    "journal": "Cureus",
+    "doi": "10.7759/cureus.95268",
+    "pmid": "41287676",
+    "design": "Двойное слепое рандомизированное плацебо-контролируемое исследование",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC12640369.1/PMC12640369.1.pdf",
+    "license": "CC BY 4.0",
+    "role": "development",
+    "sha256": "1ab65a180e91d5436f13df8c01eb8e85de62c23228f4a8acbd82621a04218f02"
+  },
+  {
+    "filename": "holdout/adkinson_2018.pdf",
+    "title": "Comparative safety of intravenous ferumoxytol versus ferric carboxymaltose in iron deficiency anemia: A randomized trial",
+    "authors": [
+      "N. Franklin Adkinson",
+      "William E. Strauss",
+      "Iain C. Macdougall",
+      "Kristine E. Bernard",
+      "Michael Auerbach",
+      "Robert F. Kaper",
+      "Glenn M. Chertow",
+      "Julie S. Krop"
+    ],
+    "year": 2018,
+    "journal": "American Journal of Hematology",
+    "doi": "10.1002/ajh.25060",
+    "pmid": "29417614",
+    "design": "Многоцентровое двойное слепое рандомизированное исследование безопасности III фазы",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC5947731.1/PMC5947731.1.pdf",
+    "license": "CC BY-NC 4.0",
+    "role": "holdout",
+    "sha256": "ff4ca827baf931d49e719e683f8a2eb36edefed17ef74bb059e0672b029041f4"
+  }
+]

@@ -1,0 +1,186 @@
+{
+  "schema_version": "1.1.0",
+  "llm_runs": [
+    {
+      "id": "run_9b05692abd",
+      "project_id": "p_82fe226b6d",
+      "document_id": "doc_a3e27edf6c771d",
+      "model": "qwen2.5:1.5b",
+      "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+      "started_at": "2026-12-14T08:21:58+00:00",
+      "prompt_sha256": "66a7b0af643a4defa9aec1d7140a430bd9223b8708c8719ab8f1aec4dd05a3fb",
+      "options": {
+        "temperature": 0,
+        "seed": 42,
+        "num_ctx": 6144,
+        "num_predict": 2048
+      },
+      "max_chars": 2400,
+      "overlap": 300,
+      "first": 1,
+      "last": 1,
+      "status": "partial",
+      "total": 2,
+      "done": 2,
+      "added": 0,
+      "duplicates": 0,
+      "rejected": 4,
+      "input_tokens": 2306,
+      "output_tokens": 678,
+      "requests": 2,
+      "elapsed_seconds": 180.53,
+      "errors": [
+        "Фрагмент 1 · с. 1. Карточка 1. Нет русской формулировки.",
+        "Фрагмент 2 · с. 1. Карточка 1. Нет русской формулировки.",
+        "Фрагмент 2 · с. 1. Карточка 2. Нет русской формулировки.",
+        "Фрагмент 2 · с. 1. Карточка 3. Нет русской формулировки."
+      ],
+      "skipped_pages": [],
+      "failed_chunks": [],
+      "card_ids": []
+    }
+  ],
+  "project": {
+    "id": "p_82fe226b6d",
+    "title": "Проверка на научной публикации · FERWON-IDA",
+    "age": "Взрослые",
+    "icd_codes": [
+      "D50.9"
+    ],
+    "developer_org": "Учебная группа"
+  },
+  "documents": [
+    {
+      "title": "A prospective, multi-center, randomized comparison of iron isomaltoside 1000 versus iron sucrose in patients with iron deficiency anemia; the FERWON-IDA trial",
+      "year": 2019,
+      "journal": "American Journal of Hematology",
+      "doi": "10.1002/ajh.25564",
+      "pmid": "31243803",
+      "design": "Многоцентровое открытое рандомизированное сравнительное исследование",
+      "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6772897.1/PMC6772897.1.pdf",
+      "id": "doc_a3e27edf6c771d",
+      "filename": "ferwon_2019.pdf",
+      "sha256": "a3e27edf6c771d3126b77c3c7a52d985b13be65d5d4f14450cbba3805411ea2e",
+      "authors": [
+        "Michael Auerbach",
+        "David Henry",
+        "Richard J. Derman",
+        "Maureen M. Achebe",
+        "Lars L. Thomsen",
+        "John Glaspy"
+      ],
+      "pages": 8,
+      "processed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "skipped_pages": [],
+      "status": "ok",
+      "errors": []
+    }
+  ],
+  "evidence_cards": [
+    {
+      "quote": "The frequency of patients with serious or severe hypersensitivity reactions was 0.3% (95% confidence interval: 0.06;0.88) vs 0.4% (0.05;1.45) in the IIM and IS group, respectively.",
+      "text": "Доля участников с серьёзными или тяжёлыми реакциями гиперчувствительности в группах IIM — 0,3% (95% ДИ 0,06–0,88), IS — 0,4% (95% ДИ 0,05–1,45).",
+      "kind": "result",
+      "direction": "descriptive",
+      "action": "Сравнение групп IIM и IS",
+      "outcome": "IIM — 0,3% (95% ДИ 0,06–0,88), IS — 0,4% (95% ДИ 0,05–1,45)",
+      "section": "3",
+      "age": "Взрослые",
+      "population": "Участники исследования с ЖДА",
+      "rule": "Сравнение долей и ДИ",
+      "conditions": null,
+      "dosage": null,
+      "timing": null,
+      "thresholds": null,
+      "limitations": null,
+      "id": "ev_da29339efa36",
+      "document_id": "doc_a3e27edf6c771d",
+      "page": 1,
+      "quote_found": true,
+      "issues": [],
+      "status": "pending"
+    },
+    {
+      "quote": "The frequency of cardiovascular events was 0.8% and 1.2% in the IIM and IS group, respectively (P = .570).",
+      "text": "В исследовании частота сердечно-сосудистых событий составила 0,8% в группе IIM и 1,2% в группе IS (p = 0,570).",
+      "kind": "result",
+      "direction": "descriptive",
+      "action": "Сравнение групп IIM и IS",
+      "outcome": "0,8% в группе IIM и 1,2% в группе IS (p = 0,570)",
+      "section": "3",
+      "age": "Взрослые",
+      "population": "Участники исследования с ЖДА",
+      "rule": "Сравнение частот",
+      "conditions": null,
+      "dosage": null,
+      "timing": null,
+      "thresholds": null,
+      "limitations": null,
+      "id": "ev_1008eb433953",
+      "document_id": "doc_a3e27edf6c771d",
+      "page": 1,
+      "quote_found": true,
+      "issues": [],
+      "status": "pending"
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "rec_f21adacbd89c",
+      "evidence_ids": [
+        "ev_da29339efa36"
+      ],
+      "section": "3",
+      "statement": "Доля участников с серьёзными или тяжёлыми реакциями гиперчувствительности в группах IIM — 0,3% (95% ДИ 0,06–0,88), IS — 0,4% (95% ДИ 0,05–1,45).",
+      "comment": null,
+      "udd": null,
+      "uur": null,
+      "status": "pending",
+      "origin": "source",
+      "issues": []
+    },
+    {
+      "id": "rec_10d69711102a",
+      "evidence_ids": [
+        "ev_1008eb433953"
+      ],
+      "section": "3",
+      "statement": "В исследовании частота сердечно-сосудистых событий составила 0,8% в группе IIM и 1,2% в группе IS (p = 0,570).",
+      "comment": null,
+      "udd": null,
+      "uur": null,
+      "status": "pending",
+      "origin": "source",
+      "issues": []
+    }
+  ],
+  "quality_criteria": [],
+  "conflicts": [],
+  "expert_edits": [],
+  "processing_report": {
+    "elapsed_seconds": 180.6073,
+    "requests": 2,
+    "input_tokens": 2306,
+    "output_tokens": 678,
+    "cost_usd": 0,
+    "engine": "Правила + триграммы · последняя модель Ollama qwen2.5:1.5b",
+    "processed_pages": 8,
+    "total_pages": 8,
+    "errors": [
+      "LLM · qwen2.5:1.5b · Фрагмент 1 · с. 1. Карточка 1. Нет русской формулировки.",
+      "LLM · qwen2.5:1.5b · Фрагмент 2 · с. 1. Карточка 1. Нет русской формулировки.",
+      "LLM · qwen2.5:1.5b · Фрагмент 2 · с. 1. Карточка 2. Нет русской формулировки.",
+      "LLM · qwen2.5:1.5b · Фрагмент 2 · с. 1. Карточка 3. Нет русской формулировки."
+    ],
+    "updated_at": "2026-12-14T08:24:59+00:00"
+  }
+}

@@ -1,0 +1,145 @@
+Учебный черновик клинических рекомендаций
+Железодефицитная анемия
+Взрослые   ·   МКБ-10  D50.9   ·   Учебная группа
+
+Материал для экспертной проверки. Не предназначен для лечения пациентов. Отметка редактора отражает решение в учебном проекте.
+УДД — уровень достоверности доказательств. УУР — уровень убедительности рекомендаций. Приведённые оценки предварительные. Номера страниц отсчитываются от первой страницы PDF.
+
+1. Краткая информация о заболевании
+Недостаточно материалов
+
+2. Диагностика заболевания
+
+Тезис 2.1   ·   На проверке   ·   По материалам источника
+Авторы рекомендуют определять анемию по уровню гемоглобина ниже нижней границы нормы для соответствующей популяции и лаборатории, выполнившей анализ.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 1   ·   Рекомендация источника   ·   Карточка ev_5d80c498b90e
+«We recommend that anaemia is defined as a haemoglobin (Hb) concentration below the lower limit of normal for the relevant population and laboratory performing the test»
+
+[1] BSG_2021.pdf   ·   PDF, с. 4   ·   Рекомендация источника   ·   Карточка ev_9a52e51de518
+«We recommend that anaemia is defined as a haemoglobin (Hb) concentration below the lower limit of normal for the relevant population and laboratory performing the test»
+
+Тезис 2.2   ·   На проверке   ·   По материалам источника
+Перед дальнейшим обследованием авторы рекомендуют подтвердить дефицит железа с помощью лабораторных исследований обмена железа.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 1   ·   Рекомендация источника   ·   Карточка ev_4172fca1a371
+«We recommend that iron deficiency should be confirmed by iron studies prior to investigation»
+
+[1] BSG_2021.pdf   ·   PDF, с. 4   ·   Рекомендация источника   ·   Карточка ev_413cb5d49f2c
+«We recommend that iron deficiency should be confirmed by iron studies prior to investigation»
+
+Тезис 2.3   ·   На проверке   ·   По материалам источника
+Авторы рекомендуют подробно собрать анамнез у пациента с ЖДА, чтобы выявить возможные причины анемии.
+Комментарий. Учебная правка. Цель сбора анамнеза уточнена по пункту 6 руководства BSG. Требуется проверка экспертом.
+УДД не определён   ·   УУР не определён   ·   Правки редактора — формулировка, комментарий, критерий качества
+
+[1] BSG_2021.pdf   ·   PDF, с. 1   ·   Рекомендация источника   ·   Карточка ev_50b6391960ea
+«We recommend taking a detailed history, as it may provide important clues as to the cause(s) of IDA in the individual case»
+
+[1] BSG_2021.pdf   ·   PDF, с. 5   ·   Рекомендация источника   ·   Карточка ev_336da3cb8118
+«We recommend taking a detailed history, as it may provide important clues as to the cause(s) of IDA in the individual case»
+
+Тезис 2.4   ·   На проверке   ·   По материалам источника
+Авторы рекомендуют капсульную эндоскопию как предпочтительный метод обследования тонкой кишки при ЖДА из-за высокой чувствительности к поражениям слизистой оболочки.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 2   ·   Рекомендация источника   ·   Карточка ev_96575355d154
+«We recommend capsule endoscopy as the preferred test for examining the small bowel in IDA because it is highly sensitive for mucosal lesions»
+
+[1] BSG_2021.pdf   ·   PDF, с. 10   ·   Рекомендация источника   ·   Карточка ev_5423e13ca533
+«We recommend capsule endoscopy as the preferred test for examining the small bowel in IDA because it is highly sensitive for mucosal lesions»
+
+3. Лечение
+
+Тезис 3.1   ·   На проверке   ·   По материалам источника
+При рецидивирующей ЖДА авторы допускают длительную терапию препаратами железа, если причина рецидивов неизвестна или необратима.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 2   ·   Рекомендация источника   ·   Карточка ev_2b9cee1ce096
+«We recommend that long-term IRT may be an appropriate strategy when the cause of recurrent IDA is unknown or irreversible»
+
+[1] BSG_2021.pdf   ·   PDF, с. 9   ·   Рекомендация источника   ·   Карточка ev_172fb3eceb8a
+«We recommend that long-term IRT may be an appropriate strategy when the cause of recurrent IDA is unknown or irreversible»
+
+Тезис 3.2   ·   На проверке   ·   По материалам источника
+Авторы рекомендуют не откладывать терапию препаратами железа в ожидании обследования по поводу ЖДА, кроме случаев, когда в ближайшее время предстоит колоноскопия.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 2   ·   Рекомендация источника   ·   Карточка ev_23652a739a20
+«We recommend that IRT should not be deferred while awaiting investigations for IDA unless colonoscopy is imminent»
+
+[1] BSG_2021.pdf   ·   PDF, с. 11   ·   Рекомендация источника   ·   Карточка ev_4b447bff03f9
+«We recommend that IRT should not be deferred while awaiting investigations for IDA unless colonoscopy is imminent»
+
+Тезис 3.3   ·   На проверке   ·   По материалам источника
+Авторы рекомендуют рассмотреть парентеральное введение железа, если пероральное железо противопоказано, неэффективно или не переносится.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 2   ·   Рекомендация источника   ·   Карточка ev_5ba644669302
+«We recommend that parenteral iron should be considered when oral iron is contraindicated, ineffective or not tolerated»
+
+[1] BSG_2021.pdf   ·   PDF, с. 11   ·   Рекомендация источника   ·   Карточка ev_ba9c85d3bc64
+«We recommend that parenteral iron should be considered when oral iron is contraindicated, ineffective or not tolerated»
+
+Тезис 3.4   ·   На проверке   ·   Результат исследования
+Доля участников с серьёзными или тяжёлыми реакциями гиперчувствительности в группах IIM — 0,3% (95% ДИ 0,06–0,88), IS — 0,4% (95% ДИ 0,05–1,45).
+УДД не определён   ·   УУР не определён
+
+[2] ferwon_2019.pdf   ·   PDF, с. 1   ·   Результат исследования   ·   Карточка ev_da29339efa36
+«The frequency of patients with serious or severe hypersensitivity reactions was 0.3% (95% confidence interval: 0.06;0.88) vs 0.4% (0.05;1.45) in the IIM and IS group, respectively.»
+
+Тезис 3.5   ·   На проверке   ·   Результат исследования
+В исследовании частота сердечно-сосудистых событий составила 0,8% в группе IIM и 1,2% в группе IS (p = 0,570).
+УДД не определён   ·   УУР не определён
+
+[2] ferwon_2019.pdf   ·   PDF, с. 1   ·   Результат исследования   ·   Карточка ev_1008eb433953
+«The frequency of cardiovascular events was 0.8% and 1.2% in the IIM and IS group, respectively (P = .570).»
+
+Тезис 3.6   ·   На проверке   ·   Результат исследования
+В обеих группах лечения улучшение показателя гемоглобина было статистически значимым по сравнению с плацебо (p<0,001). Авторы отметили более выраженный эффект в группе комбинированного лечения.
+УДД не определён   ·   УУР не определён
+
+[3] patel_2025.pdf   ·   PDF, с. 1   ·   Результат исследования   ·   Карточка ev_b335bbd476c0
+«Both treatment groups showed significant hemoglobin improvement compared to placebo (p<0.001), with greater efficacy in the combination group.»
+
+4. Медицинская реабилитация и санаторно-курортное лечение
+Недостаточно материалов
+
+5. Профилактика и диспансерное наблюдение
+Недостаточно материалов
+
+6. Организация оказания медицинской помощи
+
+Тезис 6.1   ·   На проверке   ·   По материалам источника
+Авторы рекомендуют медицинским организациям определить пункты направления и маршруты ведения пациентов с ЖДА.
+УДД не определён   ·   УУР не определён
+
+[1] BSG_2021.pdf   ·   PDF, с. 3   ·   Рекомендация источника   ·   Карточка ev_5f97fc4a6e08
+«We recommend that all service providers should have clear points of referral and management pathways for patients with IDA»
+
+[1] BSG_2021.pdf   ·   PDF, с. 17   ·   Рекомендация источника   ·   Карточка ev_ebc9155a4e02
+«We recommend that all service providers should have clear points of referral and management pathways for patients with IDA»
+
+7. Дополнительная информация
+Недостаточно материалов
+
+Критерии оценки качества медицинской помощи
+
+Критерий 1   ·   Тезис 2.3   ·   На проверке   ·   Оценка выполнения — да / нет
+Собран подробный анамнез для выявления возможных причин ЖДА.
+
+Список литературы
+
+[1] Jonathon Snook, Neeraj Bhala, Ian L P Beales, David Cannings, Chris Kightley, Robert PH Logan, D Mark Pritchard, Reena Sidhu, Sue Surgenor, Wayne Thomas, Ajay M Verma, Andrew F Goddard. British Society of Gastroenterology guidelines for the management of iron deficiency anaemia in adults. Gut. 2021.
+BSG_2021.pdf   ·   DOI 10.1136/gutjnl-2021-325210   ·   PMID 34497146
+Клиническое руководство для взрослых
+
+[2] Michael Auerbach, David Henry, Richard J. Derman, Maureen M. Achebe, Lars L. Thomsen, John Glaspy. A prospective, multi-center, randomized comparison of iron isomaltoside 1000 versus iron sucrose in patients with iron deficiency anemia; the FERWON-IDA trial. American Journal of Hematology. 2019.
+ferwon_2019.pdf   ·   DOI 10.1002/ajh.25564   ·   PMID 31243803
+Многоцентровое открытое рандомизированное сравнительное исследование
+
+[3] Maheshvari N. Patel, Nayan Patel, Jit Maheshvari. Efficacy of Plant-Based Iron and Vitamin C in Adults With Iron Deficiency Anemia: A Randomized, Double-Blind Clinical Study. Cureus. 2025.
+patel_2025.pdf   ·   DOI 10.7759/cureus.95268   ·   PMID 41287676
+Двойное слепое рандомизированное плацебо-контролируемое исследование
