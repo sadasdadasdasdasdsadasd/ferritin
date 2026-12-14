@@ -14,6 +14,7 @@ import uvicorn
 from models import CODES,SECTIONS,ROOT,ProjectInput,validate,Fields
 from logic import (process,AVAILABLE,CORPUS,digest,make_project,get,edit,merge,history,
                    uid,revise,add_card,update_conflicts,REFERENCES)
+import knowledge
 from extract import norm,quote_on,card
 from exporter import render_txt,render_docx
 
@@ -33,6 +34,8 @@ def bundle_path(idx):
     if not re.fullmatch('p_[0-9a-f]{10}',idx):raise ValueError('Неизвестный проект')
     return DATA/(idx+'.json')
 def persist(d,auto):
+    knowledge.migrate(d)
+    knowledge.migrate(auto)
     idx=d['project']['id']
     write(bundle_path(idx),encode(dict(project=validate(d),automatic=validate(auto))))
     write(DATA/'current',idx.encode())
@@ -78,7 +81,7 @@ def load():
     interrupted=False
     for b in x.values():
         b.setdefault('llm_runs',[])
-        b['schema_version']='1.1.0'
+        knowledge.migrate(b)
         for r in b['llm_runs']:
             if r['status']=='running' and (not current_job or current_job['id']!=r['id']):
                 interrupted=True
@@ -92,7 +95,15 @@ def state():
     for p in sorted(DATA.glob('p_*.json'),key=lambda p:-p.stat().st_mtime):
         x=read(p)['project']['project']
         projects.append(dict(id=x['id'],title=x['title']))
-    return dict(**d,projects=projects,codes=CODES,sections=SECTIONS,available=AVAILABLE,recordings=recordings())
+    try:
+        projections=knowledge.project_kr(d)
+        summary={'evidence':len(projections['kr']['evidence_units']),
+                 'theses':len(projections['kr']['recommendation_theses']),
+                 'flat':len(projections['flat']), 'gaps':len(projections['gaps'])}
+    except ValueError as exc:
+        summary={'error':str(exc)}
+    return dict(**d,ontology=dict(sections=knowledge.SECTIONS,designs=knowledge.DESIGNS,
+                methods=knowledge.METHODS,summary=summary),projects=projects,codes=CODES,sections=SECTIONS,available=AVAILABLE,recordings=recordings())
 def require(obj):
     if obj is None:raise ValueError('Объект не найден. Обновите проект')
     return obj
@@ -152,6 +163,9 @@ def api_export(ext:str):
         body,mt=render_docx(d),'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     elif ext=='txt':body,mt=render_txt(d).encode(),'text/plain'
     elif ext in ('auto','json'):body,mt=encode(auto if ext=='auto' else d),'application/json'
+    elif ext in ('kr','flat','gaps'):
+        body,mt=encode(knowledge.project_kr(d)[ext]),'application/json'
+        ext+='.json'
     else:raise ValueError('Формат не поддерживается')
     name='automatic.json' if ext=='auto' else 'ferritin.'+ext
     return Response(body,media_type=mt,headers={'Content-Disposition':'attachment; filename="'+name+'"'})
@@ -174,7 +188,7 @@ def add(d,auto,b,name):
             else:d['documents'].append(deepcopy(doc))
         for c in clean['evidence_cards']:
             if c['id'] not in old:
-                raw=page_data(d,c['document_id'],c['page'])
+                raw=' '.join(page_data(d,c['document_id'],s['page']) for s in (c.get('source_spans') or [c]))
                 obj={k:v for k,v in c.items() if k not in ('id','document_id','status','issues','page','quote_found')}
                 add_card(d,get(d['documents'],c['document_id']),c['page'],obj,raw)
         d['processing_report']=deepcopy(clean['processing_report'])
@@ -185,6 +199,8 @@ def add(d,auto,b,name):
 # A local application has one active project. Changes are blocked only while
 # a worker owns snapshots. Reads, exports and cancellation stay available.
 import llm_jobs
+import providers
+from typing import Literal
 import local_llm
 from logic import DEFAULT
 from pydantic import BaseModel, ConfigDict
@@ -193,6 +209,9 @@ class Selection(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
     project_id:str
     model:str
+    strategy:Literal['joint','separate']='joint'
+    judge:str|None=None
+    consent:bool=False
 
 class PageRange(Selection):
     excerpt:str|None=None
@@ -245,20 +264,20 @@ def llm_job():
 
 @app.get('/api/llm/status')
 def llm_status():
-    try:
-        names=list(local_llm.installed())
-        error=None if names else 'В Ollama ещё нет подходящих локальных моделей.'
-        available=True
-    except ValueError as exc:
-        names,error,available=[],str(exc),False
+    found,error,available=providers.catalog()
+    names=list(found)
+    ep=providers.endpoint()
     preferred=MODEL or 'qwen2.5:7b'
     if names and preferred not in names:preferred=names[0]
-    return dict(models=names,available=available,error=error,preferred=preferred,job=llm_job())
+    return dict(models=names,api_host=ep[0].hostname if ep else None,available=available,error=error,preferred=preferred,job=llm_job())
 
 def begin_analysis(x,example=False):
     global current_job,stop_event,job_started
     with lock:ensure_idle()
-    models=local_llm.installed()
+    models,_,_=providers.catalog()
+    if x.judge and x.judge not in models: raise ValueError('Недоступная модель-судья.')
+    if any(v.startswith('api:') for v in (x.model,x.judge or '')) and not x.consent:
+        raise ValueError('Подтвердите передачу выбранного текста во внешний API.')
     if x.model not in models:
         raise ValueError('Выберите установленную локальную модель и обновите список.')
     with lock:
@@ -278,6 +297,10 @@ def begin_analysis(x,example=False):
             first,last=x.first,x.last
         src=source(d,doc['id'])
         job=llm_jobs.new_run(d,doc,first,last,x.model,models[x.model])
+        remote=any(v.startswith('api:') for v in (x.model,x.judge or ''))
+        job.update(provider='api' if x.model.startswith('api:') else 'ollama',
+                   strategy=x.strategy,judge=x.judge,judged=0,flagged=0,usage=[],
+                   cost_known=not remote,cost_usd=None if remote else 0)
         if not example and x.excerpt is not None:
             selected=norm(x.excerpt)
             if first!=last or not 20<=len(selected)<=llm_jobs.MAX_CHARS:
@@ -359,12 +382,12 @@ def change(action:str,x:dict):
             doc=require(get(d['documents'],x['id']))
             add(d,auto,source(d,x['id']).read_bytes(),doc['filename'])
         elif action=='edit':
-            for fields in x.get('cards',[]):Fields.model_validate(fields)
+            x['cards']=[Fields.model_validate(fields).model_dump(exclude_unset=True) for fields in x.get('cards',[])]
             edit(d,x)
         elif action=='merge':merge(d,x['ids'])
         elif action=='manual':
             r=dict(id=uid('rec'),evidence_ids=[],statement=x['statement'].strip(),comment=x.get('comment') or None,
-                   section=x['section'],udd=None,uur=None,status='pending',origin='expert',issues=[])
+                   section=x['section'],udd=None,uur=None,status='pending',provenance='manual',origin='expert',issues=[])
             d['recommendations'].append(r)
             history(d,'manual',r['id'],{},r)
         elif action=='from_quote':

@@ -1,5 +1,6 @@
 """The persisted representation and the versioned export deliberately coincide."""
 from pathlib import Path
+from knowledge import Triple
 import json
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
@@ -56,11 +57,21 @@ class Fields(Entity):
     thresholds: str|None
     limitations: str|None
     direction: Direction
+    knowledge: Triple|None=None
+
+class Review(Entity):
+    verdict: Literal['supported','partial','contradiction','insufficient','error']
+    reason: str = Field(min_length=1,max_length=800)
+    model: str
+    fingerprint: str
+
 class Span(Entity):
     page: int = Field(ge=1)
     quote: str = Field(min_length=1)
 
 class Card(Fields):
+    review: Review|None=None
+    routing: str|None=None
     source_spans: list[Span] = Field(default_factory=list)
     document_id: str
     page: int = Field(ge=1)
@@ -71,12 +82,13 @@ class Card(Fields):
     section: Section
     rule: str
 class Recommendation(Entity):
+    provenance: Literal['auto','auto+expert_review','manual']|None=None
     id: str
     evidence_ids: list[str]
     section: Section
     statement: str = Field(min_length=1,max_length=5000)
     comment: str|None
-    udd: int|None = Field(ge=1,le=5)
+    udd: int|None = Field(ge=1,le=5,strict=True)
     uur: Level|None
     status: Status
     origin: Literal['source','proposal','expert']
@@ -101,13 +113,21 @@ class Report(Entity):
     requests:int
     input_tokens:int
     output_tokens:int
-    cost_usd:float
+    cost_usd:float|None
     engine:str
     processed_pages:int
     total_pages:int
     errors:list[str]
     updated_at:str
 class Run(Entity):
+    provider: Literal['ollama','api']='ollama'
+    strategy: Literal['joint','separate']='joint'
+    judge: str|None=None
+    judged: int=0
+    flagged: int=0
+    usage: list[dict]=Field(default_factory=list)
+    cost_known: bool=True
+    cost_usd: float|None=0
     id: str
     project_id: str
     document_id: str
@@ -138,7 +158,7 @@ class Run(Entity):
 
 class Export(Entity):
     llm_runs: list[Run] = Field(default_factory=list)
-    schema_version: Literal['1.0.0','1.1.0']
+    schema_version: Literal['1.0.0','1.1.0','1.2.0']
     project:Project
     documents:list[Document]
     evidence_cards:list[Card]
@@ -200,5 +220,5 @@ def validate(data):
     return data
 
 if __name__=='__main__':
-    schema={'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:ferritin:export:1.1.0',**Export.model_json_schema()}
+    schema={'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:ferritin:export:1.2.0',**Export.model_json_schema()}
     (ROOT/'schema.json').write_text(json.dumps(schema,ensure_ascii=False,indent=2),'utf-8')

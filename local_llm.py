@@ -1,4 +1,4 @@
-"""Local chunk-level adapter for a local Ollama server. No cloud fallback."""
+"""Structured extraction via Ollama or explicitly selected API. No cloud fallback."""
 import http.client
 import json
 import re
@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from extract import norm, quote_on
 from models import Direction, Kind, Section
+from typing import Literal
 
 TIMEOUT = 600
 PAGE_BYTES = 12 * 1024
@@ -34,10 +35,24 @@ population — группа пациентов, age — возраст, action �
 пороги, limitations — ограничения. Все эти параметры заполняй по-русски только из цитаты.
 Для age допускаются только «Взрослые», «Дети», «Взрослые и дети» или null. Вместо отсутствующих сведений используй null. Не подставляй значения проекта.
 section — строка с номером раздела. 1 краткая информация, 2 диагностика, 3 лечение,
-4 реабилитация, 5 профилактика, 6 организация помощи, 7 дополнительная информация."""
+4 реабилитация, 5 профилактика, 6 организация помощи, 7 дополнительная информация.
+Для каждого независимого действия — отдельная карточка. Не разрывай сравнение на два факта.
+Представь доказательство расширенным триплетом knowledge: subject — метод или воздействие,
+predicate — отношение (не перепутай отрицание с отсутствием различий), object — цель или исход;
+intervention_type: diagnostic, therapeutic, preventive, rehab. Если нет данных, ставь null.
+Не назначай показатели доказательности и не генерируй ссылки."""
+
+
+class _Knowledge(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    subject: str|None=Field(min_length=1,max_length=1000)
+    predicate: str|None=Field(min_length=1,max_length=300)
+    object: str|None=Field(min_length=1,max_length=2000)
+    intervention_type: Literal['diagnostic','therapeutic','preventive','rehab']|None
 
 
 class _Candidate(BaseModel):
+    knowledge: _Knowledge|None=None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
     quote: str = Field(min_length=12, max_length=5000)
     text: str = Field(min_length=5, max_length=5000)
@@ -91,7 +106,8 @@ def extract_local(raw: str, model: str, stats: dict, *, rejected=None, audit=Non
     """The optional reject list isolates bad candidates. Without it the batch is strict."""
     for counter in ("requests", "input_tokens", "output_tokens"):
         stats.setdefault(counter, 0)
-    if (not isinstance(model, str)
+    remote_api=isinstance(model,str) and model.startswith("api:")
+    if not remote_api and (not isinstance(model, str)
             or not re.fullmatch(r"[A-Za-z0-9][\w.-]*(?:/[\w.-]+)?(?::[\w.-]+)?", model, re.ASCII)
             or "cloud" in model.lower()):
         raise ValueError("Укажите имя установленной локальной модели Ollama.")
@@ -99,7 +115,7 @@ def extract_local(raw: str, model: str, stats: dict, *, rejected=None, audit=Non
     if not page:
         raise ValueError("На странице нет извлечённого текста для Ollama.")
     if len(page.encode("utf-8")) > PAGE_BYTES:
-        raise ValueError("Страница превышает лимит Ollama в 12 КиБ текста. Усечение отключено.")
+        raise ValueError("Фрагмент превышает лимит в 12 КиБ текста. Усечение отключено.")
     payload = {
         "model": model, "stream": False, "format": _Batch.model_json_schema(),
         "options": OPTIONS,
@@ -109,7 +125,11 @@ def extract_local(raw: str, model: str, stats: dict, *, rejected=None, audit=Non
         ],
     }
     stats["requests"] += 1
-    result = _post(payload)
+    if remote_api:
+        from providers import remote
+        result=remote(payload)
+    else:
+        result = _post(payload)
     if audit is not None:
         audit["response"] = result.get("message",{}).get("content") if isinstance(result.get("message"),dict) else None
         audit["done_reason"] = result.get("done_reason")
@@ -121,20 +141,20 @@ def extract_local(raw: str, model: str, stats: dict, *, rejected=None, audit=Non
         else:
             missing.append(src)
     if result.get("done") is not True or result.get("done_reason") != "stop":
-        raise ValueError("Ollama не завершила генерацию штатно. Возможен лимит токенов.")
+        raise ValueError("Модель не завершила генерацию штатно. Возможен лимит токенов.")
     if missing:
-        raise ValueError("Нет достоверной статистики Ollama по " + ", ".join(missing) + ".")
+        raise ValueError("Нет достоверной статистики модели по " + ", ".join(missing) + ".")
     message = result.get("message")
     if (not isinstance(message, dict) or message.get("role") != "assistant"
             or not isinstance(message.get("content"), str) or message.get("tool_calls")):
-        raise ValueError("Ollama вернула некорректное сообщение модели.")
+        raise ValueError("Служба вернула некорректное сообщение модели.")
     try:
         batch = json.loads(message["content"])
         if (not isinstance(batch,dict) or set(batch)!={"cards"}
                 or not isinstance(batch["cards"],list) or len(batch["cards"])>80):
             raise ValueError()
     except (ValueError,RecursionError) as exc:
-        raise ValueError("Ответ Ollama не соответствует схеме карточек.") from exc
+        raise ValueError("Ответ модели не соответствует схеме карточек.") from exc
     cards = []
     for index, obj in enumerate(batch["cards"], start=1):
         try:
@@ -145,7 +165,8 @@ def extract_local(raw: str, model: str, stats: dict, *, rejected=None, audit=Non
                 raise ValueError("Нет русской формулировки.")
             if (item.kind == "result") != (item.direction == "descriptive"):
                 raise ValueError("Тип и направление несовместимы.")
-            if any(re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]",v) for v in obj.values() if isinstance(v,str)):
+            strings=[*obj.values(),*(obj.get('knowledge') or {}).values()]
+            if any(re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]",v) for v in strings if isinstance(v,str)):
                 raise ValueError("Недопустимые символы в тексте.")
         except (ValidationError, ValueError) as exc:
             if isinstance(exc,ValidationError):
@@ -159,11 +180,12 @@ def extract_local(raw: str, model: str, stats: dict, *, rejected=None, audit=Non
             rejected.append(reason)
             continue
         c = item.model_dump()
+        if not c.get("knowledge"):c.pop("knowledge",None)
         for name in ("population","age","action","outcome","conditions","dosage","timing","thresholds","limitations"):
             if not c[name] or c[name].casefold() in ("null","none","n/a","не указано","не указаны","не указан","не указана","нет данных"):
                 c[name]=None
         c["quote"] = norm(item.quote)
-        c["rule"] = f"Ollama · {model}"
+        c["rule"] = f"API · {model[4:]}" if remote_api else f"Ollama · {model}"
         cards.append(c)
     return cards
 

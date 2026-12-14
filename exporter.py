@@ -131,7 +131,7 @@ def _blocks(data):
                 label = (f'[{refs[did]}] {source["filename"]}' if source else "Файл не найден")
                 kind = "Результат исследования" if c.get("kind") == "result" else "Рекомендация источника"
                 rule = c.get("rule") or ""
-                method = "Метод извлечения — " + rule if rule.startswith("Ollama") else None
+                method = "Метод извлечения — " + rule if rule.startswith(("Ollama","API ·")) else None
                 # Legacy cards already hold a page-local quote. A joined quote must
                 # never be attributed in full to the first page of a multi-page card.
                 spans = c.get("source_spans") or [c]

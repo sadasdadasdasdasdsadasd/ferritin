@@ -9,9 +9,12 @@ import time
 import pymupdf
 from chunks import make_chunks
 from extract import norm, quote_on
-from logic import add_card, digest, docsums, get, now, uid, update_conflicts
+from logic import key, page_text, add_card, digest, docsums, get, now, uid, update_conflicts
 from models import validate
 import local_llm
+import providers
+from extract import fingerprint
+from knowledge import infer
 
 MAX_CHARS = 2400
 OVERLAP = 300
@@ -42,7 +45,7 @@ def _prepare(d, src, job):
             if p not in valid:
                 continue
             try:
-                page = norm(pdf[p-1].get_text())
+                page = norm(page_text(pdf,p-1))
                 if page:
                     pages[p] = page
             except Exception:
@@ -76,41 +79,58 @@ def _equivalent(card, candidate, doc_id, page):
     canon=lambda text: norm(text).rstrip(' .').casefold()
     return (canon(card['quote']) == canon(candidate['quote'])
             and card['kind']==candidate['kind'] and card['direction']==candidate['direction']
-            and (canon(card['text']) == canon(candidate['text']) or
-                 (card['action'] and card['outcome'] and
-                  all(card[k]==candidate[k] for k in ('action','outcome','age','population',
-                                                       'conditions','dosage','timing','thresholds','limitations')))))
+            and all(canon(card.get(k))==canon(candidate.get(k)) for k in
+                    ('action','outcome','age','population','conditions','dosage','timing',
+                     'thresholds','limitations','section'))
+            and all((card.get('knowledge') or {}).get(k)==(candidate.get('knowledge') or {}).get(k)
+                    for k in ('subject','predicate','object','intervention_type','kr_section'))
+            and (canon(card['text']) == canon(candidate['text']) or bool(card['action'] and card['outcome'])))
 
 
 def include_pair(d, automatic, row, chunk, pages, job):
     page = _resolve(row,chunk,pages)
     doc_id=job['document_id']
-    if any(_equivalent(c,row,doc_id,page) for c in automatic['evidence_cards']):
+    row['knowledge']={**infer(row,get(d['documents'],doc_id)),**(row.get('knowledge') or {})}
+    duplicate=next((c for c in automatic['evidence_cards'] if _equivalent(c,row,doc_id,page)),None)
+    if duplicate:
+        if row.get('review'):
+            # On repeated analysis only attach to identical, still unedited claims.
+            from logic import revise
+            for target in (automatic,d):
+                prior=get(target['evidence_cards'],duplicate['id'])
+                parent=next((r for r in target['recommendations'] if duplicate['id'] in r['evidence_ids']),None)
+                if (prior and parent and parent['status']=='pending'
+                        and not any(e['target_id']==parent['id'] for e in target['expert_edits'])
+                        and fingerprint(prior,parent['statement'])==row['review']['fingerprint']):
+                    prior['review']=deepcopy(row['review'])
+                    revise(target,parent)
         job['duplicates']+=1
         return
-    new_id=None
+    # A hand-added or subsequently edited card can occupy the normal ID in only one
+    # snapshot. Reserve a common free identifier before mutating either snapshot.
+    used={c['id'] for target in (automatic,d) for c in target['evidence_cards']}
+    new_id='ev_'+key(doc_id,page,row['quote'],row['text'])
+    while new_id in used:
+        new_id='ev_'+key(new_id,fingerprint(row,row['text']))
     for target in (automatic,d):
         doc=get(target['documents'],doc_id)
-        r=add_card(target,doc,page,deepcopy(row),chunk.text)
-        if r:
-            new_id=r['evidence_ids'][-1]
-            if doc['status']=='empty':
-                doc['status']='ok'
-    if new_id is None:
-        job['duplicates']+=1
-    else:
-        job['added']+=1
-        job['card_ids'].append(new_id)
+        add_card(target,doc,page,deepcopy(row),chunk.text,reserved_id=new_id)
+        if doc['status']=='empty':
+            doc['status']='ok'
+    job['added']+=1
+    job['card_ids'].append(new_id)
 
 
 def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
-    """Persist candidate-level diagnostics separately from the draft. Send text only to localhost."""
+    """Persist candidate-level diagnostics separately from the draft. API transport requires explicit consent at launch."""
     started=time.monotonic()
+    for name,val in [('judge',None),('strategy','joint'),('usage',[]),('judged',0),('flagged',0)]:
+        job.setdefault(name,val)
     doc_id=job['document_id']
     targets=(d,automatic)
     prior=[deepcopy(b['processing_report']) for b in targets]
     for b in targets:
-        b['schema_version']='1.1.0'
+        b['schema_version']='1.2.0'
         b.setdefault('llm_runs',[]).append(job)
     requested=set(range(job['first'], job['last']+1))
     pages,chunks={},[]
@@ -124,10 +144,11 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
         job['elapsed_seconds']=round(time.monotonic()-started,3)
         for b,original in zip(targets,prior):
             rep=b['processing_report']
+            if not job.get('cost_known',True): rep['cost_usd']=None
             for name in COUNTERS:
                 rep[name]=original[name]+job[name]
             rep['elapsed_seconds']=round(original['elapsed_seconds']+job['elapsed_seconds'],4)
-            rep['engine']='Правила + триграммы · последняя модель Ollama '+job['model']
+            rep['engine']='Правила + триграммы · последняя модель '+job['model']
             docsums(b)
             update_conflicts(b)
             validate(b)
@@ -144,7 +165,7 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
             out.write(json.dumps(payload, ensure_ascii=False)+'\n')
             out.flush()
         record(dict(type='config',job=job,sha256=get(d['documents'],doc_id)['sha256'],
-                    prompt=local_llm.PROMPT,format=local_llm._Batch.model_json_schema()))
+                    prompt=local_llm.PROMPT,judge_prompt=providers.JUDGE,router_prompt=providers.ROUTER,format=local_llm._Batch.model_json_schema()))
         for n,chunk in enumerate(chunks,1):
             if cancelled():
                 break
@@ -160,6 +181,24 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
                                              rejected=reasons,audit=audit)
                 for row in rows:
                     try:
+                        if cancelled():break
+                        _resolve(row,chunk,pages)
+                        row['routing']='Совместно с извлечением'
+                        if job['strategy']=='separate':
+                            res=providers.inspect_claim(row,job['model'],values,judge=False)
+                            row['section']=res['section']
+                            row['routing']='Отдельный проход: '+res['reason']
+                        row['knowledge']={**infer(row,get(d['documents'],doc_id)),**(row.get('knowledge') or {})}
+                        if job['judge']:
+                            try:
+                                verdict=providers.inspect_claim(row,job['judge'],values,judge=True)
+                                job['judged']+=1
+                            except ValueError as exc:
+                                verdict=dict(verdict='error',reason=str(exc))
+                                job['errors'].append(pref+'. Судья: '+str(exc))
+                            if verdict['verdict']!='supported':job['flagged']+=1
+                            row['review']=dict(**verdict,model=job['judge'],fingerprint=fingerprint(row,row['text']))
+                        audit.setdefault('checks',[]).append(dict(routing=row['routing'],review=row.get('review')))
                         include_pair(d,automatic,row,chunk,pages,job)
                     except ValueError as exc:
                         reasons.append(str(exc))
@@ -171,6 +210,8 @@ def run(d, automatic, src:Path, job, folder:Path, checkpoint, cancelled):
                 audit['error']=str(exc)
             for name in COUNTERS:
                 job[name]+=values.get(name,0)
+            job['usage'].append(dict(chunk=n,pages=list(chunk.pages),chars=len(chunk.text),
+                                     **{k:values.get(k,0) for k in COUNTERS}))
             job['rejected']+=len(reasons)
             job['errors'].extend(f'{pref}. {e}' for e in reasons)
             job['done']=n

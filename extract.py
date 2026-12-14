@@ -1,5 +1,7 @@
 """Page-local extraction. No PDF name, reference answer or example is used to select text."""
 import math
+import hashlib
+import json
 import re
 import unicodedata
 from collections import Counter
@@ -37,13 +39,47 @@ def quote_on(quote,page):
 def nums(s):
     return {Decimal(v.replace(',','.')) for v in re.findall(r'(?<!\d)(?:\d+(?:[.,]\d+)?|[.,]\d+)',s or '')}
 def neg(s):
-    return bool(re.search(r'\b(?:not|no|never|не|нет|нельзя|отсутств\w*)\b',s or '',re.I))
+    scoped=re.sub(r'\b(?:not only|не только)\b','',s or '',flags=re.I)
+    return bool(re.search(r'\b(?:not|no|never|не|нет|нельзя|отсутств\w*)\b',scoped,re.I))
+
+def fingerprint(c,statement):
+    payload={k:c.get(k) for k in ('text','kind','quote','direction','population','age','action',
+             'outcome','conditions','dosage','timing','thresholds','limitations','section','knowledge')}
+    payload['statement']=statement
+    return hashlib.sha256(json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+def percentage_order(s):
+    # A translated second arm may repeat the shared confidence level.
+    s=re.sub(r'\d+(?:[.,]\d+)?\s*%\s*(?:ДИ|CI|confidence interval)\b','',s,flags=re.I)
+    return [Decimal(x.replace(',','.')) for x in re.findall(r'(\d+(?:[.,]\d+)?)\s*%',s)]
+
+
+def measurements(text):
+    # Check bindings, not only the set of numbers: "5 days and 10 points" is not interchangeable.
+    units=r'дн\w*|день|days?|сут\w*|балл\w*|points?|недел\w*|weeks?|мг|mg|мкг|mcg|μg|мл|ml'
+    def unit(word):
+        for i,group in enumerate(('дн','день','day','сут','балл','point','недел','week','мг','mg','мкг','mcg','μg','мл','ml')):
+            if word.startswith(group):return ('d','d','d','d','pt','pt','w','w','mg','mg','mcg','mcg','mcg','ml','ml')[i]
+    return {(Decimal(n.replace(',','.')),unit(u.lower())) for n,u in
+            re.findall(r'(?<![\d.,])(\d+(?:[.,]\d+)?)\s*('+units+r')\b',text,re.I)}
+
+
+def negatives(text):
+    return nums(' '.join(re.findall(r'(?<![\w.,])[-−]\s*\d+(?:[.,]\d+)?',text)))
+
 
 def verify(c,statement,project_age):
     q=c['quote']
     issues=[]
+    review=c.get('review')
+    if review and review['fingerprint']!=fingerprint(c,statement):
+        issues.append('После проверки моделью текст изменился. Нужна повторная проверка или снятие старого заключения.')
+    elif review and review.get('verdict')!='supported':
+        issues.append('Судья: '+review['reason'])
+    if c['kind']=='recommendation' and c['direction']=='descriptive':
+        issues.append('Описательный характер допустим только для результата исследования')
     if not c['quote_found']: issues.append('Цитата не найдена на указанной странице')
-    if c.get('rule','').startswith('Ollama'):
+    if c.get('rule','').startswith(('Ollama','API ·')):
         # Exact matching in a source does not mean the quoted fragment supports the claim.
         # A coarse warning for zero lexical overlap in same-language Russian pairs.
         def stems(sentence):
@@ -57,13 +93,37 @@ def verify(c,statement,project_age):
         if c.get('age') and c.get('age') not in ('Взрослые','Дети','Взрослые и дети'):
             issues.append('Уточните возрастную группу по источнику')
     values=' '.join(c.get(k) or '' for k in ('dosage','timing','thresholds','conditions','action','outcome','limitations','population','age'))
+    u=c.get('knowledge') or {}
+    if u.get('kr_section') and u['kr_section'][0]!=c['section']:
+        issues.append('Подраздел КР не соответствует разделу тезиса')
+    if u.get('predicate') and c['kind']=='recommendation' and neg(u['predicate'])!=(c['direction']=='negative'):
+        issues.append('Отрицание в предикате не соответствует характеру рекомендации')
+    values+=' '+' '.join(u.get(k) or '' for k in ('subject','predicate','object'))
     for key,s in [('Карточка',c['text']),('Тезис',statement),('Параметры',values)]:
         extra=nums(s)-nums(q)
         if extra: issues.append(key+' — в цитате нет чисел '+', '.join(map(str,sorted(extra))))
     for key,s in [('Карточка',c['text']),('Тезис',statement)]:
+        if negatives(q)!=negatives(s): issues.append(key+' — проверьте знак числа')
+        if measurements(q)!=measurements(s): issues.append(key+' — проверьте связь чисел с единицами')
+        cond=r'\b(?:при|если|когда|в случае|в условиях|if|when|provided|unless)\b'
+        if c['direction']=='conditional' and re.search(cond,q,re.I) and not re.search(cond,s,re.I):
+            issues.append(key+' — пропущено условие')
+        a,b=percentage_order(q),percentage_order(s)
+        if a and b and a!=b:
+            issues.append(key+' — изменён порядок процентов или групп сравнения')
+        if a and not b:issues.append(key+' — пропущен знак процента')
+        groups=re.search(r'in the ([A-Z]{2,8}) and ([A-Z]{2,8}) groups?, respectively',q)
+        if groups and len(a)>=2:
+            order=[re.search(r'\b'+g+r'\b',s) for g in groups.groups()]
+            if not all(order) or order[0].start()>=order[1].start():
+                issues.append(key+' — проверьте соответствие показателей группам')
+        if re.search(r'\b(?:не рекомендуется|не следует|should not|not recommended)\b',q,re.I) and c['kind']=='recommendation' and c['direction']!='negative':
+            issues.append('Утрачен запрет из источника')
+        if c['kind']=='recommendation' and re.search(r'\b(?:no significant difference|нет значимых различий)\b',q,re.I) and not re.search('recommend|рекоменд',q,re.I):
+            issues.append('Отсутствие различий в исследовании не является запретом')
         if nums(q)-nums(s): issues.append(key+' — проверьте пропущенные значения из цитаты')
         if neg(q)!=neg(s): issues.append(key+' — отрицание отличается от цитаты')
-        if re.search(r'\bunless\b|\bза исключением\b|\bкроме\b',q,re.I) and not re.search(r'кроме|исключени|если только',s,re.I):
+        if re.search(r'\b(?:unless|except|excluding|кроме|за исключением)\b',q,re.I) and not re.search(r'кроме|исключени|если только|unless|except|excluding',s,re.I):
             issues.append(key+' — отсутствует исключение из условия')
         if re.search(r'\bunknown or irreversible\b',q,re.I) and ' или ' not in s:
             issues.append(key+' — проверьте альтернативные условия')
@@ -151,16 +211,16 @@ def extract(raw,context=''):
                    age=adult,population='Взрослые с ЖДА' if 'adults with ida' in page.lower() else None,
                    limitations='Состав групп и единицы измерения требуют сверки с методами исследования',rule='Сравнение с плацебо')
     # General Russian extractor: scoped to topic words inside the sentence itself.
-    for m in re.finditer(r'(?:^|(?<=[.!?•]) |(?<=•))((?:Не рекомендуется|Рекомендуется|Рекомендовано|В исследовании|У пациентов|В группе) [^!?]{15,580}?[.!?])(?=\s+[А-ЯЁA-Z•\d]|$)',page):
+    for m in re.finditer(r'(?:^|(?<=[.!?•]) |(?<=•))((?:Не рекомендуется|Не рекомендовано|Рекомендуется|Рекомендовано|В исследовании|У пациентов|В группе) [^!?]{15,580}?[.!?])(?=\s+[А-ЯЁA-Z•\d]|$)',page):
         q=m[1].strip()
         if not re.search('желез|анеми|ферритин|гемоглобин|ЖДА',q,re.I):continue
         direct=q.lower().startswith(('не рекоменд','рекоменд'))
         if not direct and not re.search(r'составил|повысил|снизил|увеличил|различи|наблюдал',q,re.I): continue
-        direction='descriptive' if not direct else ('negative' if q.lower().startswith('не ') else 'conditional' if re.search(r'\b(при|если|когда|рассмотреть)\b',q,re.I) else 'positive')
+        direction='descriptive' if not direct else ('negative' if re.match(r'не |рекоменд(?:уется|овано) не (?!только\b)',q,re.I) else 'conditional' if re.search(r'\b(при|если|когда|рассмотреть)\b',q,re.I) else 'positive')
         def value(pattern):
             found=re.search(pattern,q,re.I)
             return found[0] if found else None
         yield card(q,q,None,None,age='Дети' if re.search('детям|детей',q,re.I) else 'Взрослые' if 'взросл' in q else None,
                    kind='recommendation' if direct else 'result',direction=direction,rule='Предложение RU',
-                   dosage=value(r'\d+(?:[.,]\d+)?\s*мк?г(?:/кг)?'),timing=value(r'\d+\s*(?:сут\w*|дн\w*|недел\w*|месяц\w*)'),
+                   dosage=value(r'\d+(?:[.,]\d+)?\s*мк?г(?:/кг)?\b(?!\s*/)'),timing=value(r'\d+(?:[.,]\d+)?\s*(?:сут\w*|дн\w*|день|недел\w*|месяц\w*)'),
                    thresholds=value(r'[<>≥≤]\s*\d+(?:[.,]\d+)?\s*(?:г/л|мкг/л|нг/мл|%)'))

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ferritin:export:1.1.0",
+  "$id": "urn:ferritin:export:1.2.0",
   "$defs": {
     "Card": {
       "additionalProperties": false,
@@ -131,6 +131,40 @@
           ],
           "title": "Direction",
           "type": "string"
+        },
+        "knowledge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Triple"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "routing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Routing"
         },
         "source_spans": {
           "items": {
@@ -528,6 +562,23 @@
     "Recommendation": {
       "additionalProperties": false,
       "properties": {
+        "provenance": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "auto+expert_review",
+                "manual"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provenance"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -659,8 +710,15 @@
           "type": "integer"
         },
         "cost_usd": {
-          "title": "Cost Usd",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cost Usd"
         },
         "engine": {
           "title": "Engine",
@@ -701,9 +759,112 @@
       "title": "Report",
       "type": "object"
     },
+    "Review": {
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "enum": [
+            "supported",
+            "partial",
+            "contradiction",
+            "insufficient",
+            "error"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "fingerprint": {
+          "title": "Fingerprint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "reason",
+        "model",
+        "fingerprint"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
     "Run": {
       "additionalProperties": false,
       "properties": {
+        "provider": {
+          "default": "ollama",
+          "enum": [
+            "ollama",
+            "api"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "strategy": {
+          "default": "joint",
+          "enum": [
+            "joint",
+            "separate"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "judge": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Judge"
+        },
+        "judged": {
+          "default": 0,
+          "title": "Judged",
+          "type": "integer"
+        },
+        "flagged": {
+          "default": 0,
+          "title": "Flagged",
+          "type": "integer"
+        },
+        "usage": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Usage",
+          "type": "array"
+        },
+        "cost_known": {
+          "default": true,
+          "title": "Cost Known",
+          "type": "boolean"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Cost Usd"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -896,6 +1057,180 @@
       ],
       "title": "Span",
       "type": "object"
+    },
+    "Triple": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject"
+        },
+        "predicate": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predicate"
+        },
+        "object": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object"
+        },
+        "intervention_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "diagnostic",
+                "therapeutic",
+                "rehab",
+                "preventive"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intervention Type"
+        },
+        "kr_section": {
+          "anyOf": [
+            {
+              "enum": [
+                "1.1",
+                "1.2",
+                "1.3",
+                "1.4",
+                "1.5",
+                "1.6",
+                "2.1",
+                "2.2",
+                "2.3",
+                "2.4",
+                "2.5",
+                "3.1",
+                "3.2",
+                "3.3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kr Section"
+        },
+        "study_design": {
+          "anyOf": [
+            {
+              "enum": [
+                "meta_analysis_rct",
+                "systematic_review_rct",
+                "rct",
+                "meta_analysis_diagnostic",
+                "diagnostic_with_reference",
+                "diagnostic_without_reference",
+                "cohort",
+                "case_control",
+                "non_comparative",
+                "case_series",
+                "case_report",
+                "expert_opinion"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Study Design"
+        },
+        "udd_source": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Udd Source"
+        },
+        "method_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "surgery",
+                "diagnostics",
+                "drug",
+                "procedure",
+                "immobilization",
+                "rehabilitation",
+                "monitoring"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method Type"
+        },
+        "source_title": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 3,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Title"
+        }
+      },
+      "title": "Triple",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -910,7 +1245,8 @@
     "schema_version": {
       "enum": [
         "1.0.0",
-        "1.1.0"
+        "1.1.0",
+        "1.2.0"
       ],
       "title": "Schema Version",
       "type": "string"
