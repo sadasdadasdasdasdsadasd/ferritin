@@ -224,7 +224,7 @@
     }).join('');
     const docStatus={ok:'Обработано',partial:'Частично',empty:'Без результатов',error:'Ошибка'};
     const errors=report.errors?.length ? report.errors : docs.flatMap(d=>(d.errors||[]).map(e=>d.filename+' — '+e));
-    const resources=[['Общее время, с',num(report.elapsed_seconds)],['Запросы',num(report.requests)],['Входные токены',num(report.input_tokens)],['Выходные токены',num(report.output_tokens)],['Расходы, USD',num(report.cost_usd)]];
+    const resources=[['Общее время, с',num(report.elapsed_seconds)],['Запросы',num(report.requests)],['Входные токены',num(report.input_tokens)],['Выходные токены',num(report.output_tokens)],['Расходы, USD',state.llm_runs?.some(j=>j.cost_known===false)?'Нет тарифа':num(report.cost_usd)]];
     const documentRow=d=>{
       const ok=d.processed_pages.length, skipped=d.skipped_pages;
       return `<div class="fa-doc"><div class="fa-doc-name">${pdf(d,0,d.filename)}<small>${h(safeName(docStatus,d.status))} · Карточек ${cards.filter(c=>c.document_id===d.id).length}</small></div>

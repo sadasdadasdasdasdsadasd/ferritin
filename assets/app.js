@@ -43,7 +43,20 @@ const tabs={edit:['Тезисы','book'],docs:['Источники','papers'],gr
 const fields={population:'Группа пациентов',age:'Возраст',action:'Действие или метод',outcome:'Цель или исход',conditions:'Условия',limitations:'Ограничения',dosage:'Доза',timing:'Сроки',thresholds:'Пороговые значения'};
 const modal=$('#modal');
 let S,tab='edit',current=null,dirty=false,busy=false,timer,search='',filter='',section='',merging=false,picks=new Set(),docFilter='',sourceIndex=0,spanIndex=0;
-const fromLLM=c=>/^Ollama/i.test(c?.rule||'');
+const fromLLM=c=>/^(Ollama|API ·)/i.test(c?.rule||'');
+function knowledgeFields(c,levels){
+  const k=c.knowledge||{},opts=items=>Object.fromEntries([['','Не задано'],...items.map(v=>[v,v])]);
+  const types={'':'Не задан','diagnostic':'Диагностика','therapeutic':'Лечение','preventive':'Профилактика',rehab:'Реабилитация'};
+  return `<details class="fold"><summary>Онтология · расширенный триплет</summary><div class="stack">
+    <p class="appNote mini">Черновая разметка. Уточните по источнику, не заполняйте неизвестное.</p>
+    ${[['subject','Субъект'],['predicate','Отношение'],['object','Объект'],['source_title','Название публикации']].map(([n,t])=>ta('kr_'+n,t,k[n],2)).join('')}
+    ${sel('kr_intervention_type','Тип вмешательства',types,k.intervention_type||'')}
+    ${sel('kr_kr_section','Подраздел КР',opts(S.ontology.sections),k.kr_section||'')}
+    ${sel('kr_method_type','Метод для плоской схемы',opts(S.ontology.methods),k.method_type||'')}
+    ${sel('kr_study_design','Дизайн исследования',opts(S.ontology.designs),k.study_design||'')}
+    ${sel('kr_udd_source','УДД источника',levels,k.udd_source??'')}
+  </div></details>`;
+}
 const llmLabel='<span class="llmLabel">LLM</span>';
 const spans=c=>c.source_spans?.length?c.source_spans:[{page:c.page,quote:c.quote}];
 const byId=(list,id)=>list.find(x=>x.id===id);
@@ -206,6 +219,10 @@ function drawEditor(el){
         ${ev.map((c,i)=>`<details class="fold"><summary>Карточка доказательства${ev.length>1?' '+(i+1):''}</summary><fieldset data-card="${h(c.id)}" class="fieldCard stack">
           <div class="apart subline"><span>${h(c.id)}</span>${tag(c.status)}</div>
           ${c.rule?`<div class="subline">Извлечение · ${h(c.rule)}</div>`:''}
+          ${c.routing?`<p class="appNote mini">Раздел: ${h(c.routing)}</p>`:''}
+          ${c.review?`<p class="appNote mini">Судья · ${h(c.review.model)} · ${h(c.review.verdict)}: ${h(c.review.reason)}</p>`:''}
+          ${c.review?`<label><input type="checkbox" name="dismissReview"> Снять заключение с обоснованием в комментарии</label>`:''}
+          ${knowledgeFields(c,levels)}
           ${ta('text','Утверждение на русском языке',c.text,3,'required')}
           <div class="two">${sel('kind','Тип',kinds,c.kind)}${sel('direction','Характер',directions,c.direction)}</div>
           ${Object.entries(fields).map(([k,t])=>ta(k,t,c[k],1,'placeholder="Нет данных"')).join('')}
@@ -278,9 +295,16 @@ function save(status,onDone){
     udd:Number(read('udd'))||null,uur:read('uur')||null,
     status:status||(dirty&&r.status==='approved'?'pending':r.status),
     criterion:read('criterion')||null,criterion_status:read('criterion_status'),
+    dismiss_reviews:$$('[data-card]',f).filter(g=>g.querySelector('[name="dismissReview"]')?.checked).map(g=>g.dataset.card),
     cards:$$('[data-card]',f).map(group=>{
       const item={id:group.dataset.card};
-      for(const node of group.elements)item[node.name]=node.value.trim()||null;
+      item.knowledge={};
+      for(const node of group.elements){
+        if(!node.name||node.name==='dismissReview')continue;
+        const val=node.value.trim()||null;
+        if(node.name.startsWith('kr_'))item.knowledge[node.name.slice(3)]=node.name==='kr_udd_source'?(Number(val)||null):val;
+        else item[node.name]=val;
+      }
       return item;
     })
   };
@@ -427,7 +451,9 @@ function exportTo(ext){
   l.href='/api/export/'+ext;l.download='';document.body.append(l);l.click();l.remove();
 }
 function formats(){
-  show('Выгрузить проект',`<p class="appNote mini">Выгружается сохранённая версия проекта.</p>${[['docx','Word · DOCX','Редактируемый черновик'],['txt','Текст · TXT','Для чтения'],['json','Проект · JSON','Связи, решения, отчёт об обработке'],['auto','Автоматический результат · JSON','До ручных правок']].map(([ext,t,n])=>`<button class="mItem" data-act="download" data-v="${ext}"><span>${t}<span class="subline">${n}</span></span>${ico('download')}</button>`).join('')}`);
+  const k=S.ontology.summary;
+  const notice=k.error?h(k.error):`Двухуровневая схема: доказательств ${k.evidence}, тезисов ${k.theses}. Плоская: ${k.flat}. Неполные записи не включаются. Пропуски: ${k.gaps}.`;
+  show('Выгрузить проект',`<p class="appNote mini">Сохранённая версия. ${notice}</p>${[['docx','Word · DOCX','Редактируемый черновик'],['txt','Текст · TXT','Для чтения'],['json','Проект · JSON','Связи, решения, отчёт об обработке'],['auto','Автоматический результат · JSON','До ручных правок'],...(k.error?[]:[['kr','Онтология КР · JSON','Доказательства и подтверждённые тезисы'],['flat','Плоская схема · JSON','Подтверждённые рекомендации'],['gaps','Пропуски экспорта · JSON','Каких полей не хватает по каждому ID']])].map(([ext,t,n])=>`<button class="mItem" data-act="download" data-v="${ext}"><span>${t}<span class="subline">${n}</span></span>${ico('download')}</button>`).join('')}`);
 }
 function zoom(){
   const c=cards(editor())[sourceIndex],d=fileFor(c);
@@ -524,7 +550,7 @@ const llm=(()=>{
     if(!bar)return;
     bar.hidden=!locked();
     bar.textContent=running()&&job.total?progress(job)+' %':'…';
-    bar.parentElement.title=running()?'Идёт анализ. Открыть ход обработки':'Дополнить проект с помощью локальной модели';
+    bar.parentElement.title=running()?'Идёт анализ. Открыть ход обработки':'Дополнить проект с помощью модели';
     if(locked()){
       for(const node of $$(lockTargets,$('#workspace'))){
         if(node.disabled)continue;
@@ -546,6 +572,8 @@ const llm=(()=>{
       ${j.total||j.status==='running'?`<progress max="100" ${j.total?'value="'+progress(j)+'"':''} aria-label="Обработка фрагментов"></progress>`:''}
       <dl class="runMetrics">${metrics.map(([k,v])=>`<div><dt>${k}</dt><dd>${fmt(v)}</dd></div>`).join('')}</dl>
       <p class="subline">Токены · на входе ${fmt(j.input_tokens)}, на выходе ${fmt(j.output_tokens)}</p>
+      ${j.judge?`<p class="subline">Судья: ${h(j.judge)} · проверок ${fmt(j.judged)} · замечаний и сбоев ${fmt(j.flagged)}</p>`:''}
+      ${j.usage?.length?`<details class="fold"><summary>Фактические токены по фрагментам</summary>${j.usage.map(u=>`<p>№ ${u.chunk} · стр. ${h(u.pages.join(', '))} · ${u.chars} симв. · ${u.requests} зап. · вход ${u.input_tokens}, выход ${u.output_tokens}</p>`).join('')}</details>`:''}
       ${errors.length||skipped.length?`<details class="fold runIssues"><summary>Проблемы обработки · сообщений ${fmt(errors.length)}${skipped.length?' · неполных страниц '+fmt(skipped.length):''}</summary>
         ${skipped.length?`<p>Неполная обработка страниц PDF · ${h(skipped.join(', '))}</p>`:''}
         ${errors.length?`<ol>${errors.map(e=>`<li>${h(e)}</li>`).join('')}</ol>`:''}</details>`:''}
@@ -576,8 +604,12 @@ const llm=(()=>{
     form.model=models.includes(form.model)?form.model:models.includes(service.preferred)?service.preferred:models[0];
     if(d&&(d.id!==form.document_id||form.first===undefined))Object.assign(form,{document_id:d.id,first:1,last:d.pages,range:false});
     return `<form id="llmForm" class="stack">
-      <div class="llmModel"><label>Локальная модель Ollama<select name="model">${models.map(m=>option(m,m,form.model)).join('')}</select></label>
+      <div class="llmModel"><label>Модель извлечения<select name="model">${models.map(m=>option(m,m,form.model)).join('')}</select></label>
         <button type="button" class="appBtn" data-llm="refresh" title="Обновить список моделей" aria-label="Обновить список моделей">${ico('redo')}</button></div>
+      ${sel('strategy','Классификация',{'joint':'Вместе с извлечением',separate:'Дополнительный проход по цели'},form.strategy||'joint')}
+      ${sel('judge','Модель-судья',Object.fromEntries([['','Без судьи'],...models.map(m=>[m,m])]),form.judge||'')}
+      <p class="appNote mini">Каждый дополнительный проход делает запрос на карточку. Судья не подтверждает медицинские утверждения автоматически.</p>
+      ${service.api_host?`<div class="warn">Модели с пометкой api: передают выбранный текст или карточки на ${h(service.api_host)}. Не отправляйте персональные данные.</div>`:''}
       ${d?`<label>Документ PDF<select name="document_id" ${form.excerpt?"disabled":""}>${docs.map(doc=>option(doc.id,doc.filename+' · '+doc.pages+' стр.',d.id)).join('')}</select></label>
         ${form.excerpt?`<div class="stack"><strong>Фрагмент с. ${h(form.first)}</strong><blockquote class="sourceQuote" style="max-height:155px;overflow:auto">${h(form.excerpt)}</blockquote></div>`:''}
         <div class="llmPages" ${form.excerpt?'hidden':''}>
@@ -585,7 +617,7 @@ const llm=(()=>{
           <div class="two" id="llmRange" ${form.range?'':'hidden'}>
           ${[['first','От'],['last','До']].map(([key,title])=>`<label>${title}<input type="number" name="${key}" min="1" max="${h(d.pages)}" step="1" required value="${h(form[key]??(key==='first'?1:d.pages))}" ${form.range?'':'disabled'}></label>`).join('')}</div>
         </div>
-        <p class="appNote mini">${form.excerpt?"Только выбранный текст. ":"Для короткой пробы можно выбрать «По цитате» в источниках. "}Обработка идёт на вашем компьютере. Модель добавит новые карточки на проверку. Сохранённые правки останутся в проекте.</p>
+        <p class="appNote mini">${form.excerpt?"Только выбранный текст. ":"Для короткой пробы можно выбрать «По цитате» в источниках. "}Модель добавит новые карточки на проверку. Сохранённые правки останутся в проекте.</p>
         <button type="submit" class="appBtn primary">${ico('chip')}Запустить анализ</button>`:
       '<p class="neutral">В проекте пока нет PDF со страницами. Загрузите статью или попробуйте анализ на учебном примере.</p>'}
       <div class="llmDemo">${action('demo','Проба на примере','papers','small')}<p class="appNote mini">Создаст отдельный учебный проект с двухстраничным PDF. Текущий проект сохранится.</p></div>
@@ -596,7 +628,7 @@ const llm=(()=>{
     if(!f)return;
     const els=f.elements;
     f.oninput=()=>{
-      form.model=els.model.value;
+      form.model=els.model.value;form.strategy=els.strategy.value;form.judge=els.judge.value;
       if(els.first){form.first=els.first.value;form.last=els.last.value}
     };
     f.onchange=e=>{
@@ -652,7 +684,7 @@ const llm=(()=>{
     if(locked())return;
     clearTimeout(timer);
     const rev=++revision;
-    error='';completion=false;waiting='Проверяем подключение к Ollama…';paint();
+    error='';completion=false;waiting='Проверяем доступные модели…';paint();
     try{
       const status=await fetchAPI('llm/status');
       if(rev!==revision)return;
@@ -667,7 +699,12 @@ const llm=(()=>{
     if(locked()||dirty||!service?.models?.includes(form.model))return;
     const d=byId(S.documents,form.document_id);
     if(!demo&&!d)return;
-    const payload={project_id:S.project.id,model:form.model};
+    const f=$('#llmForm',modal)?.elements;
+    const payload={project_id:S.project.id,model:form.model,strategy:f?.strategy.value||'joint',judge:f?.judge.value||null};
+    if([payload.model,payload.judge].some(m=>m?.startsWith('api:'))){
+      if(!confirm('Передать выбранный текст или карточки на '+service.api_host+'? Запросы могут быть платными.'))return;
+      payload.consent=true;
+    }
     if(!demo){
       const first=form.range?Number(form.first):1,last=form.range?Number(form.last):d.pages;
       if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>d.pages)return problem('Выберите страницы от 1 до '+d.pages+'. Начало диапазона не может быть больше конца.');
