@@ -17,3 +17,9 @@
 **Adkinson N. F., Strauss W. E., Macdougall I. C., Bernard K. E., Auerbach M., Kaper R. F., Chertow G. M., Krop J. S.** Comparative safety of intravenous ferumoxytol versus ferric carboxymaltose in iron deficiency anemia: A randomized trial. *American Journal of Hematology*, 2018. © 2018 The Authors. [Статья](https://doi.org/10.1002/ajh.25060) · [PDF](https://pmc-oa-opendata.s3.amazonaws.com/PMC5947731.1/PMC5947731.1.pdf) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
 Файл `holdout/adkinson_2018.pdf` содержит 8 страниц. Включались пациенты с ЖДА от 18 лет, для которых предшествующая терапия пероральным железом оказалась неудовлетворительной, плохо переносилась или была признана неподходящей. Для подбора проверены метаданные, критерии включения и наличие текстового слоя. Результаты оставлены для проверки после фиксации настроек. Использование приложенного PDF ограничено некоммерческими целями.
+
+## Клиническое руководство
+
+Snook J., Bhala N., Beales I. L. P. и соавт. *British Society of Gastroenterology guidelines for the management of iron deficiency anaemia in adults*. Gut, 2021. [Публикация](https://doi.org/10.1136/gutjnl-2021-325210), [PDF](https://gut.bmj.com/content/gutjnl/70/11/2030.full.pdf), © авторы, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Оригинальный PDF сохранён. Для карточек фрагменты переведены и сокращены, в английских цитатах нормализованы пробелы и переносы. Авторы публикаций не утверждали формулировки проекта.
+
+Лицензия CC BY-NC 4.0 допускает некоммерческое использование руководства.
