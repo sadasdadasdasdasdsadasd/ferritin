@@ -1,0 +1,5 @@
+* -text
+*.sh text eol=lf
+*.bat -text
+*.pdf binary
+*.docx binary

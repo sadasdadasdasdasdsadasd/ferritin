@@ -1,6 +1,0 @@
-# Сохраняем исходные окончания строк для проверки SHA256SUMS.
-* -text
-*.sh text eol=lf
-*.bat -text
-*.pdf binary
-*.docx binary
