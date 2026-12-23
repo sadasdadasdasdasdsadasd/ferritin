@@ -1,0 +1,34 @@
+services:
+  ferritin:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      FERRITIN_DATA: /data
+    volumes:
+      - ferritin_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/', timeout=5).close()"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    network_mode: "service:ferritin"
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+volumes:
+  ferritin_data:
+  ollama_models:
